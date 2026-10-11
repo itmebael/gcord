@@ -224,6 +224,7 @@
       deletedBy: row.deleted_by_user_id == null ? null : String(row.deleted_by_user_id),
       deletionReason: row.deletion_reason || '',
       source: row.source || 'scan',
+      notes: row.notes || '',
       createdAt: row.created_at,
       createdBy: row.created_by_user_id
     };
@@ -435,6 +436,16 @@
     return res.data;
   }
 
+  async function getAccountSettings() {
+    var user = await requireActiveSession();
+    var result = await requireClient().from('users')
+      .select('id,username,email,first_name,last_name,middle_name,extension_name,full_name,phone,role,status')
+      .eq('id', user.id).maybeSingle();
+    if (result.error) throw result.error;
+    if (!result.data) throw new Error('Your account details are unavailable. Please sign out and sign in again.');
+    return setSession(Object.assign({}, getSession(), result.data));
+  }
+
   async function updateUser(id, patch) {
     var sb = requireClient();
     var data = {};
@@ -594,7 +605,7 @@
     var user = getSession();
     var q = sb
       .from('transactions')
-      .select('id,ref_no,recipient_name,claimant_name,recipient_number,amount,txn_date,txn_time,status,source,created_by_user_id,created_at,is_deleted,deleted_at,deleted_by_user_id,deletion_reason')
+      .select('id,ref_no,recipient_name,claimant_name,recipient_number,amount,txn_date,txn_time,status,source,notes,created_by_user_id,created_at,is_deleted,deleted_at,deleted_by_user_id,deletion_reason')
       .order('created_at', { ascending: false }).order('id', { ascending: false });
 
     if (options.userId) {
@@ -638,6 +649,29 @@
     });
     if (result.error) throw result.error;
     return true;
+  }
+
+  async function updateTransaction(id, details) {
+    var result = await requireClient().rpc('app_edit_transaction', {
+      p_transaction_id: id,
+      p_ref_no: String(details.ref || '').trim(),
+      p_recipient_name: String(details.recipient || '').trim(),
+      p_claimant_name: String(details.claimant || '').trim(),
+      p_recipient_number: String(details.number || '').trim(),
+      p_amount: Number(details.amount),
+      p_txn_date: details.date || null,
+      p_txn_time: details.time || null,
+      p_status: details.status,
+      p_source: details.source,
+      p_notes: String(details.notes || '').trim()
+    });
+    if (result.error) {
+      if (result.error.code === 'PGRST202' || result.error.code === '42883') {
+        throw new Error('Transaction editing needs the database update: apply database/edit_transaction_details.sql in Supabase.');
+      }
+      throw result.error;
+    }
+    return result.data;
   }
 
   async function softDeleteTransaction(id, reason) {
@@ -905,7 +939,7 @@
       });
     }
 
-    await sb.from('notifications').insert({
+    if (status !== 'duplicate') await sb.from('notifications').insert({
       user_id: ownerId,
       category: status === 'duplicate' ? 'alerts' : 'transactions',
       title: status === 'duplicate' ? 'Duplicate transaction detected' : 'Transaction recorded successfully',
@@ -919,7 +953,7 @@
     });
 
     // Notify admins about staff activity (SECURITY DEFINER RPC bypasses inbox RLS)
-    if (!isAdmin(user)) {
+    if (!isAdmin(user) && status !== 'duplicate') {
       try {
         await sb.rpc('app_notify_admins', {
           p_category: status === 'duplicate' ? 'alerts' : 'transactions',
@@ -1134,14 +1168,53 @@
     var q = sb
       .from('notifications')
       .select('id,user_id,category,title,body,ref_no,transaction_id,severity,is_read,created_at')
-      .order('created_at', { ascending: false })
-      .limit(options.limit || 80);
+      .order('created_at', { ascending: false }).order('id', { ascending: false });
+    if (options.category === 'alerts' || options.category === 'transactions') q = q.eq('category', options.category);
     var requestedUserId = isAdmin(user) && Object.prototype.hasOwnProperty.call(options, 'userId')
       ? options.userId : user.id;
     if (requestedUserId !== 'all') q = q.eq('user_id', requestedUserId);
 
-    var res = await q;
+    var res;
+    if (options.all) {
+      var notifications = [], offset = 0;
+      while (true) {
+        var page = await q.range(offset, offset + 499);
+        if (page.error) throw page.error;
+        if (!page.data || !page.data.length) break;
+        notifications = notifications.concat(page.data);
+        offset += page.data.length;
+        if (page.data.length < 500) break;
+      }
+      res = { data: notifications };
+    } else {
+      res = await q.limit(options.limit || 80);
+    }
     if (res.error) throw res.error;
+
+    // The notifications page can recover alerts from recorded duplicates when
+    // an older database has not installed the notification trigger yet.
+    if (options.includeDuplicateAlerts && options.category !== 'transactions') {
+      var duplicateRows = await listTransactions({
+        status: 'duplicate', includeDeleted: true,
+        userId: requestedUserId === 'all' ? undefined : requestedUserId
+      });
+      var existingAlerts = new Set((res.data || []).filter(function (item) {
+        return item.category === 'alerts' && item.transaction_id != null;
+      }).map(function (item) { return String(item.transaction_id); }));
+      res.data = (res.data || []).concat(duplicateRows.filter(function (transaction) {
+        return !existingAlerts.has(String(transaction.id));
+      }).map(function (transaction) {
+        return {
+          id: 'duplicate-' + transaction.id, user_id: transaction.createdBy,
+          category: 'alerts', title: 'Duplicate transaction detected',
+          body: 'Blocked duplicate — Ref #' + transaction.ref + (isAdmin(user) ? ' · Recorded by user #' + transaction.createdBy : ''),
+          ref_no: transaction.ref, transaction_id: transaction.id,
+          severity: 'warning', is_read: false, created_at: transaction.createdAt
+        };
+      })).sort(function (a, b) {
+        return parseDatabaseTimestamp(b.created_at) - parseDatabaseTimestamp(a.created_at);
+      });
+    }
 
     var todayKey = manilaDateKey(new Date());
     var yesterdayKey = manilaDateKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
@@ -1323,12 +1396,14 @@
     updateUser: updateUser,
     getOwnProfile: getOwnProfile,
     changePassword: changePassword,
+    getAccountSettings: getAccountSettings,
     deleteUser: deleteUser,
     setUserActiveStatus: setUserActiveStatus,
     setUserVerification: setUserVerification,
     registerSignup: registerSignup,
     listTransactions: listTransactions,
     updateTransactionClaimant: updateTransactionClaimant,
+    updateTransaction: updateTransaction,
     softDeleteTransaction: softDeleteTransaction,
     getTransactionStats: getTransactionStats,
     findTransactionByRef: findTransactionByRef,

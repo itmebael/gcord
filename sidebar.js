@@ -16,10 +16,9 @@
   var MENU = [
     { page: 'dashboard', href: 'dashboard.html', label: 'Dashboard', icon: ICON.dashboard },
     { page: 'transactions', href: 'dashboard.html#transactions', label: 'My Transactions', icon: ICON.transactions },
-    { page: 'scan', href: 'scan.html', label: 'Scan &amp; Record', icon: ICON.scan },
+    { page: 'scan', href: 'scan.html', label: 'Scan and Records', icon: ICON.scan },
     { page: 'duplicate', href: 'duplicate.html', label: 'Duplicate Management', icon: ICON.duplicate },
-    { page: 'reports', href: 'reports.html', label: 'Reports &amp; Analytics', icon: ICON.reports },
-    { page: 'profile', href: 'profile.html', label: 'Profile Management', icon: ICON.profile },
+    { page: 'reports', href: 'reports.html', label: 'Analytics and Reports', icon: ICON.reports },
     { page: 'notification', href: 'notification.html', label: 'Notification', icon: ICON.notification }
   ];
 
@@ -45,7 +44,7 @@
         '<div class="menu-title">Main Menu</div>' +
         '<nav class="menu" aria-label="Main menu">' +
           links +
-          '<a href="login.html" class="logout-link">' + ICON.logout + 'Log Out</a>' +
+          '<a href="login.html" class="logout-link">' + ICON.logout + 'Logout</a>' +
         '</nav>' +
       '</aside>';
   }

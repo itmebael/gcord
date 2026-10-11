@@ -330,7 +330,12 @@
   .txn-dialog h2 { margin:0 0 8px; font-size:20px; }
   .txn-dialog p { color:#64748b; margin:0 0 16px; line-height:1.5; }
   .txn-dialog label { display:grid; gap:7px; font-size:13px; font-weight:800; color:#334155; }
-  .txn-dialog input,.txn-dialog textarea { width:100%; border:1px solid #cbd5e1; border-radius:10px; padding:11px 12px; font:inherit; font-weight:500; color:#0f172a; }
+  .txn-dialog input,.txn-dialog textarea,.txn-dialog select { width:100%; min-width:0; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:10px; padding:11px 12px; font:inherit; font-weight:500; color:#0f172a; background:#fff; }
+  .txn-edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .txn-edit-grid .full-width { grid-column:1/-1; }
+  .txn-edit-grid input:disabled,.txn-edit-grid select:disabled { background:#f1f5f9; color:#64748b; }
+  .txn-edit-error { margin:14px 0 0; color:#b42318; font-size:13px; }
+  @media(max-width:520px) { .txn-edit-grid { grid-template-columns:minmax(0,1fr); } }
   .txn-dialog textarea { min-height:105px; resize:vertical; }
   .txn-dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:20px; }
   .txn-dialog-actions button { min-height:40px; padding:0 17px; border:0; border-radius:10px; font:inherit; font-weight:800; cursor:pointer; background:#eff4f9; color:#334155; }
@@ -1047,7 +1052,7 @@
         const actionsCell = document.createElement('div'); actionsCell.className = 'actions-cell';
         const canManage = isAdminUser || String(tx.createdBy) === String(currentUser.id);
         if (canManage && !tx.isDeleted) {
-          actionsCell.innerHTML = '<div class="transaction-ops"><button class="transaction-op edit-claimant" type="button" aria-label="Edit claimant name" title="Edit claimant name"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="transaction-op delete delete-transaction" type="button" aria-label="Delete transaction" title="Delete transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></div>';
+          actionsCell.innerHTML = '<div class="transaction-ops"><button class="transaction-op edit-transaction" type="button" aria-label="Edit transaction" title="Edit transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="transaction-op delete delete-transaction" type="button" aria-label="Delete transaction" title="Delete transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></div>';
         } else {
           actionsCell.textContent = tx.isDeleted ? 'Deleted' : '—';
         }
@@ -1201,9 +1206,21 @@
       const row = event.target.closest('.transaction-row[data-transaction-id]');
       if (!row) return;
       if (event.target.closest('.view-details')) { event.preventDefault(); openTransactionDetail(row); return; }
-      if (event.target.closest('.edit-claimant')) {
+      if (event.target.closest('.edit-transaction')) {
         selectedTransactionRow = row;
-        document.getElementById('editClaimantName').value = row.dataset.claimant || '';
+        const transaction = allTransactionRows.find(tx => String(tx.id) === row.dataset.transactionId);
+        if (!transaction || transaction.isDeleted) return;
+        const fields = { editRef: transaction.ref, editRecipient: transaction.recipient,
+          editClaimantName: transaction.claimant, editNumber: transaction.number,
+          editAmount: transaction.amount, editDate: transaction.txnDate,
+          editTime: transaction.txnTime, editStatus: transaction.status,
+          editSource: transaction.source, editNotes: transaction.notes };
+        Object.entries(fields).forEach(([id, value]) => { document.getElementById(id).value = value ?? ''; });
+        ['editRef', 'editAmount', 'editStatus'].forEach(id => { document.getElementById(id).disabled = !isAdminUser; });
+        document.getElementById('editTransactionHelp').textContent = isAdminUser
+          ? 'Update the transaction details below.'
+          : 'Update your receipt details. Reference, amount, and status corrections require an admin.';
+        document.getElementById('editTransactionError').hidden = true;
         document.getElementById('editClaimantDialog').showModal();
       } else if (event.target.closest('.delete-transaction')) {
         selectedTransactionRow = row;
@@ -1214,15 +1231,26 @@
     document.getElementById('editClaimantForm')?.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (!selectedTransactionRow) return;
-      const claimant = document.getElementById('editClaimantName').value.trim();
-      if (!claimant) { document.getElementById('editClaimantName').focus(); return; }
+      if (!event.currentTarget.reportValidity()) return;
+      const value = id => document.getElementById(id).value.trim();
+      const details = { ref: value('editRef'), recipient: value('editRecipient'),
+        claimant: value('editClaimantName'), number: value('editNumber'),
+        amount: value('editAmount'), date: value('editDate'), time: value('editTime'),
+        status: value('editStatus'), source: value('editSource'), notes: value('editNotes') };
+      const errorMessage = document.getElementById('editTransactionError');
+      errorMessage.hidden = true;
       const submit = event.currentTarget.querySelector('[type="submit"]'); submit.disabled = true;
       try {
-        await GcordAPI.updateTransactionClaimant(selectedTransactionRow.dataset.transactionId, claimant);
+        const saved = await GcordAPI.updateTransaction(selectedTransactionRow.dataset.transactionId, details);
         document.getElementById('editClaimantDialog').close();
         await renderTransactions();
-        showTransactionNotice('Claimant name updated successfully.', 'success');
-      } catch (error) { showTransactionNotice(error.message || 'Could not update the claimant name.', 'error'); }
+        showTransactionNotice(saved?.status === 'duplicate' && details.status === 'verified'
+          ? 'Transaction updated. This reference is already verified, so its status remains Duplicate.'
+          : 'Transaction updated successfully.', 'success');
+      } catch (error) {
+        errorMessage.textContent = error.message || 'Could not update the transaction.';
+        errorMessage.hidden = false;
+      }
       finally { submit.disabled = false; }
     });
 
@@ -1310,10 +1338,21 @@
 </div>
 <dialog class="txn-dialog" id="editClaimantDialog" aria-labelledby="editClaimantTitle">
   <form id="editClaimantForm">
-    <h2 id="editClaimantTitle">Edit claimant name</h2>
-    <p>Only the claimant name can be changed. Other receipt details stay as recorded.</p>
-    <label for="editClaimantName">Claimant name</label>
-    <input id="editClaimantName" name="claimant" maxlength="160" required autocomplete="name">
+    <h2 id="editClaimantTitle">Edit transaction</h2>
+    <p id="editTransactionHelp">Update the transaction details below.</p>
+    <div class="txn-edit-grid">
+      <label>Reference number<input id="editRef" name="ref" inputmode="numeric" pattern="[0-9]{1,32}" maxlength="32" required></label>
+      <label>Recipient / GCash owner<input id="editRecipient" name="recipient" maxlength="160" required></label>
+      <label>Claimant name<input id="editClaimantName" name="claimant" maxlength="160" autocomplete="name"></label>
+      <label>Recipient phone number<input id="editNumber" name="number" type="tel" maxlength="20" required></label>
+      <label>Amount (PHP)<input id="editAmount" name="amount" type="number" min="0.01" max="9999999999.99" step="0.01" required></label>
+      <label>Transaction date<input id="editDate" name="date" type="date" required></label>
+      <label>Transaction time<input id="editTime" name="time" type="time" step="1"></label>
+      <label>Status<select id="editStatus" name="status" required><option value="verified">Verified</option><option value="duplicate">Duplicate</option></select></label>
+      <label>Source<select id="editSource" name="source" required><option value="scan">Scan</option><option value="manual">Manual</option><option value="upload">Upload</option><option value="seed">Seed</option></select></label>
+      <label class="full-width">Notes<textarea id="editNotes" name="notes" maxlength="500"></textarea></label>
+    </div>
+    <div id="editTransactionError" class="txn-edit-error" role="alert" hidden></div>
     <div class="txn-dialog-actions"><button type="button" data-dialog-close="editClaimantDialog">Cancel</button><button class="primary" type="submit">Save Changes</button></div>
   </form>
 </dialog>

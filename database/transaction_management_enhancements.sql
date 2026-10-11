@@ -89,7 +89,8 @@ BEGIN
   END IF;
 END $$;
 REVOKE ALL ON FUNCTION public.app_edit_transaction_claimant(bigint, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.app_edit_transaction_claimant(bigint, text) TO authenticated;
+-- Custom app sessions use the anon API role and are checked inside the RPC.
+GRANT EXECUTE ON FUNCTION public.app_edit_transaction_claimant(bigint, text) TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.app_soft_delete_transaction(
   p_transaction_id bigint,
@@ -120,7 +121,7 @@ BEGIN
   VALUES (p_transaction_id, 'soft_deleted', v_actor, v_reason);
 END $$;
 REVOKE ALL ON FUNCTION public.app_soft_delete_transaction(bigint, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.app_soft_delete_transaction(bigint, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.app_soft_delete_transaction(bigint, text) TO anon, authenticated;
 
 -- Application deletion must always use the audited soft-delete RPC.
 REVOKE DELETE ON public.transactions FROM PUBLIC, anon, authenticated;

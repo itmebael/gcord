@@ -19,19 +19,19 @@
       label: 'User Workspace',
       links: [
         { page: 'admin-dashboard', href: 'admin-dashboard.html', label: 'Dashboard', icon: ICON.dashboard },
+        { page: 'admin-management', href: 'admin-management.html', label: 'Admin Management', icon: ICON.admin },
         { page: 'transactions', href: 'dashboard.html#transactions', label: 'My Transactions', icon: ICON.transactions },
-        { page: 'notification', href: 'notification.html', label: 'Notifications', icon: ICON.notification },
+        { page: 'scan', href: 'scan.html', label: 'Scan and Records', icon: ICON.scan },
         { page: 'duplicate', href: 'duplicate.html', label: 'Duplicate Management', icon: ICON.duplicate },
-        { page: 'scan', href: 'scan.html', label: 'Scan &amp; Records', icon: ICON.scan },
-        { page: 'admin-reports', href: 'admin-reports.html', label: 'Analytics &amp; Reports', icon: ICON.reports },
+        { page: 'admin-reports', href: 'admin-reports.html', label: 'Analytics and Reports', icon: ICON.reports },
       ]
     },
     {
       label: 'Administration',
       links: [
-        { page: 'admin-settings', href: 'admin-settings.html', label: 'Profile Management', icon: ICON.profile },
-        { page: 'admin-management', href: 'admin-management.html', label: 'Admin Management', icon: ICON.admin },
-        { page: 'system-logs', href: 'system-logs.html', label: 'System Logs', icon: ICON.logs }
+        { page: 'notification', href: 'notification.html', label: 'Notification', icon: ICON.notification },
+        { page: 'system-logs', href: 'system-logs.html', label: 'System Logs', icon: ICON.logs },
+        { page: 'admin-settings', href: 'admin-settings.html', label: 'System Settings', icon: ICON.profile }
       ]
     }
   ];
@@ -45,11 +45,7 @@
     var active = currentPage();
     var links = GROUPS.reduce(function (all, group) {
       return all.concat(group.links);
-    }, []).sort(function (a, b) {
-      if (a.page === 'admin-dashboard') return -1;
-      if (b.page === 'admin-dashboard') return 1;
-      return a.label.replace(/&amp;/g, '&').localeCompare(b.label.replace(/&amp;/g, '&'));
-    }).map(function (it) {
+    }, []).map(function (it) {
       var cls = it.page === active ? ' class="active" aria-current="page"' : '';
       return '<a href="' + it.href + '" data-page="' + it.page + '"' + cls + '>' + it.icon + '<span>' + it.label + '</span></a>';
     }).join('');
@@ -62,7 +58,7 @@
         '</div>' +
         '<nav class="menu" aria-label="Admin main menu">' +
           links +
-          '<a href="login.html" class="logout-link">' + ICON.logout + 'Log Out</a>' +
+          '<a href="login.html" class="logout-link">' + ICON.logout + 'Logout</a>' +
         '</nav>' +
       '</aside>';
   }

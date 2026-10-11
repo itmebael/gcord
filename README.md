@@ -10,6 +10,9 @@ storage and Supabase authentication require the site to run from localhost.
 In Windows PowerShell, use `npm.cmd start` (or `node local-server.js`) if script
 execution policy blocks `npm`.
 
+You can also use `npm run dev` (`npm.cmd run dev` in Windows PowerShell) to
+start the same local server.
+
 The server loads `ROBOFLOW_API_KEY` and `ROBOFLOW_WORKFLOW_URL` from `.env.local`.
 Keep this file private. Receipt images go through `/api/roboflow-workflow` on the
 backend; the API key is never sent to the browser.

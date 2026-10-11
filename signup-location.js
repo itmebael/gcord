@@ -6,7 +6,6 @@
   var city = document.getElementById('suCity');
   var barangay = document.getElementById('suBarangay');
   var status = document.getElementById('signupLocationStatus');
-  if (!region || !province || !city || !barangay) return;
 
   function showStatus(message) {
     status.textContent = message || '';
@@ -31,7 +30,10 @@
     return true;
   }
   async function getList(path) {
-    var response = await fetch(base + path, { headers: { Accept: 'application/json' } });
+    var response = await fetch(base + path, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000)
+    });
     if (!response.ok) throw new Error('Location list request failed (' + response.status + ').');
     var json = await response.json();
     var items = Array.isArray(json) ? json : json.data;
@@ -47,6 +49,7 @@
     console.error('Signup location list:', error);
   }
 
+  if (region && province && city && barangay) {
   reset(province, 'Select a region first', true);
   reset(city, 'Select a province first', true);
   reset(barangay, 'Select a city / municipality first', true);
@@ -118,6 +121,7 @@
       };
     }
   };
+  }
 
   var adminRegion = document.getElementById('adminRegion');
   var adminProvince = document.getElementById('adminProvince');
@@ -139,12 +143,7 @@
       return option && option.value ? { code: option.value, name: option.dataset.name || option.textContent } : null;
     }
     async function adminFetch(path) {
-      var response = await fetch(base + path, { headers: { Accept: 'application/json' } });
-      if (!response.ok) throw new Error('Location list request failed (' + response.status + ').');
-      var json = await response.json();
-      var items = Array.isArray(json) ? json : json.data;
-      if (!Array.isArray(items)) throw new Error('Location list response was invalid.');
-      return items;
+      return getList(path);
     }
     async function adminLoad(select, path, placeholder) {
       var items = await adminFetch(path);

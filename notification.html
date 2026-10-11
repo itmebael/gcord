@@ -413,11 +413,14 @@
   }
 
   function cardHtml(n) {
-    var body = n.body ? '<p>' + n.body + '</p>' : '';
+    function escape(value) { return String(value || '').replace(/[&<>"']/g, function (character) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character];
+    }); }
+    var body = n.body ? '<p>' + escape(n.body) + '</p>' : '';
     return '' +
       '<article class="notification-card" data-category="' + n.category + '">' +
         iconFor(n) +
-        '<div><strong>' + n.title + '</strong>' + body + '</div>' +
+        '<div><strong>' + escape(n.title) + '</strong>' + body + '</div>' +
         '<time>' + n.dateTimeLabel + '</time>' +
       '</article>';
   }
@@ -485,15 +488,19 @@
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-selected', active ? 'true' : 'false');
       });
-      applyFilter(tab.dataset.filter);
+      activeFilter = tab.dataset.filter;
+      loadNotifications();
     });
   });
 
+  var notificationLoad = 0;
   function loadNotifications() {
+    var request = ++notificationLoad;
     root.innerHTML = '<p style="color:#64748B;font-weight:600;padding:12px 8px;">Loading notifications…</p>';
-    GcordAPI.listNotifications({ userId: isAdminUser ? userFilter.value : undefined })
-      .then(render)
+    GcordAPI.listNotifications({ userId: isAdminUser ? userFilter.value : undefined, category: activeFilter, all: true, includeDuplicateAlerts: true })
+      .then(function (items) { if (request === notificationLoad) render(items); })
       .catch(function (err) {
+      if (request !== notificationLoad) return;
       root.innerHTML = '<p style="color:#DC2626;font-weight:700;padding:12px 8px;">Failed to load notifications: ' +
         (err.message || err) + '</p>';
       });

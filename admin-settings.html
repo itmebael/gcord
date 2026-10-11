@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Gcord Admin Profile Management</title>
+<title>Gcord Admin System Settings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -309,8 +309,8 @@
     <div class="page admin-profile">
       <header class="page-banner">
         <p class="workspace-kicker">YOUR WORKSPACE</p>
-        <h1>Profile Management</h1>
-        <p>Your personal details and account settings in one place.</p>
+        <h1>System Settings</h1>
+        <p>View your admin information, update personal details, and change your password.</p>
       </header>
 
       <div class="hero">
@@ -320,7 +320,7 @@
           </svg>
         </div>
         <h2 id="heroName">Admin</h2>
-        <div class="role-pill">Admin</div>
+        <div class="role-pill" id="heroRole">Admin</div>
         <div class="hero-email" id="heroEmail"></div>
       </div>
 
@@ -472,8 +472,9 @@
   }
 
   function updateHero(profile) {
-    document.getElementById('heroName').textContent = (profile.firstName + ' ' + profile.lastName).trim();
+    document.getElementById('heroName').textContent = (sessionUser && sessionUser.full_name) || (profile.firstName + ' ' + profile.lastName).trim();
     document.getElementById('heroEmail').textContent = profile.email;
+    document.getElementById('heroRole').textContent = sessionUser && sessionUser.role === 'super_admin' ? 'Super Admin' : 'Admin';
   }
 
   function fillProfile(profile) {
@@ -508,14 +509,12 @@
   fillSecurity(security);
 
   var profileControls = document.querySelectorAll('#profileForm input, #profileForm button');
+  var profileReady = false;
   profileControls.forEach(function (control) { control.disabled = true; });
   (async function () {
     try {
-      var result = await GcordAPI.client().from('users')
-        .select('id,username,email,first_name,last_name,middle_name,extension_name,full_name,phone,role,status')
-        .eq('id', sessionUser.id).single();
-      if (result.error) throw result.error;
-      sessionUser = GcordAPI.setSession(Object.assign({}, GcordAPI.getSession(), result.data));
+      sessionUser = await GcordAPI.getAccountSettings();
+      profileReady = true;
       profile = {
         firstName: sessionUser.first_name || '', lastName: sessionUser.last_name || '',
         email: sessionUser.email || '', phone: sessionUser.phone || ''
@@ -528,7 +527,7 @@
     } catch (err) {
       showToast('Could not refresh account settings: ' + err.message, 'err');
     } finally {
-      profileControls.forEach(function (control) { control.disabled = false; });
+      profileControls.forEach(function (control) { control.disabled = !profileReady; });
     }
   })();
 
@@ -557,6 +556,7 @@
 
   document.getElementById('profileForm').addEventListener('submit', async function (e) {
     e.preventDefault();
+    if (!profileReady) return;
     var firstName = document.getElementById('firstName');
     var lastName = document.getElementById('lastName');
     var email = document.getElementById('email');

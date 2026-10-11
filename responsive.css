@@ -1,4 +1,103 @@
 /* Shared viewport and narrow-screen safeguards for every application page. */
+.staff-ui :is(.dashboard-grid, .overview, .staff-banner, .transaction-view, .transaction-shell, .transaction-stats, .transaction-row > *) {
+  min-width: 0;
+}
+
+.staff-ui .transaction-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.staff-ui .transaction-stat :is(span, strong),
+.staff-ui .transaction-user-filter,
+.staff-ui .transaction-row > * {
+  overflow-wrap: anywhere;
+}
+
+.staff-ui .transaction-category-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 1200px) {
+  .staff-ui .transaction-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 840px) {
+  .staff-ui .main { padding: 16px; }
+  .staff-ui .account-header { gap: 12px; padding: 12px 16px; }
+  .staff-ui .account-header .welcome { min-width: 0; overflow-wrap: anywhere; }
+  .staff-ui .account-dropdowns { flex-shrink: 0; gap: 8px; }
+  .staff-ui .account-toggle { width: 44px; height: 44px; flex-shrink: 0; }
+  .staff-ui .account-panel {
+    box-sizing: border-box;
+    width: min(380px, calc(100vw - 64px));
+    max-height: min(65vh, calc(100dvh - 120px));
+  }
+  .staff-ui .transaction-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .staff-ui .transaction-stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .staff-ui .transaction-user-filter select { width: 100%; min-width: 0; font-size: 16px; }
+  .staff-ui .transaction-view .transaction-row:not(.head) {
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px;
+    padding: 16px;
+  }
+  .staff-ui .transaction-view .transaction-row > * {
+    justify-self: stretch;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .staff-ui .transaction-view .transaction-row > *::before {
+    display: block;
+    margin-bottom: 4px;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .04em;
+  }
+  .staff-ui .transaction-row .ref-code::before { content: 'Ref #'; }
+  .staff-ui .transaction-row .claimant-cell::before { content: 'Claimant'; }
+  .staff-ui .transaction-row .date-cell::before { content: 'Date'; }
+  .staff-ui .transaction-row .time-cell::before { content: 'Time'; }
+  .staff-ui .transaction-row .amount::before { content: 'Amount'; }
+  .staff-ui .transaction-row .status-cell::before { content: 'Status'; }
+  .staff-ui .transaction-row .action-cell::before { content: 'View details'; }
+  .staff-ui .transaction-row .actions-cell::before { content: 'Actions'; }
+  .staff-ui .transaction-view .actions-cell { display: block; }
+  .staff-ui .transaction-view .transaction-ops { justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+  .staff-ui .transaction-view .transaction-op { width: 44px; height: 44px; }
+  .staff-ui .transaction-view .view-details { min-height: 44px; }
+  .staff-ui .transaction-view .status-pill { min-width: 0; max-width: 100%; white-space: normal; }
+  .staff-ui .transaction-view .transaction-empty { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 520px) {
+  .staff-ui .main { padding: 12px; }
+  .staff-ui .account-header { padding: 10px; gap: 8px; }
+  .staff-ui .account-header .welcome { font-size: 12px; text-align: left; }
+  .staff-ui .account-dropdowns { gap: 6px; }
+  .staff-ui .account-panel { width: min(380px, calc(100vw - 48px)); }
+  .staff-ui .transaction-view .transaction-stat strong { font-size: clamp(20px, 5vw, 26px); }
+  .staff-ui .transaction-view .transaction-stat { padding: 12px; }
+  .staff-ui .transaction-view .transaction-row:not(.head) { padding: 12px; gap: 12px; }
+  .staff-ui .staff-banner { flex-direction: column; align-items: stretch; padding: 18px; }
+  .staff-ui .staff-scan-link { min-height: 44px; text-align: center; }
+  .staff-ui .staff-legend { flex-wrap: wrap; gap: 8px 14px; }
+  .staff-ui .staff-bar-pair i { width: min(13px, 30%); }
+}
+
+@media (max-width: 360px) {
+  .staff-ui .transaction-stats { grid-template-columns: minmax(0, 1fr); }
+  .staff-ui .transaction-view .transaction-row:not(.head) { grid-template-columns: minmax(0, 1fr); }
+  .staff-ui .transaction-view .transaction-row > *::before { margin-bottom: 2px; }
+}
+
 html {
   min-width: 0;
   width: 100%;
