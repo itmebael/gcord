@@ -325,7 +325,7 @@
   .transaction-notice[hidden] { display:none; }
   .transaction-notice.success { background:#e9f9ef; color:#166534; }
   .transaction-notice.error { background:#fff0f0; color:#b42318; }
-  .txn-dialog { width:min(480px,calc(100vw - 28px)); border:0; border-radius:20px; padding:24px; color:#102a43; box-shadow:0 28px 80px rgba(15,23,42,.24); }
+  .txn-dialog { position:fixed; inset:0; margin:auto; width:min(480px,calc(100vw - 28px)); max-height:calc(100dvh - 32px); box-sizing:border-box; overflow:auto; border:0; border-radius:20px; padding:24px; color:#102a43; box-shadow:0 28px 80px rgba(15,23,42,.24); }
   .txn-dialog::backdrop { background:rgba(10,25,48,.52); backdrop-filter:blur(3px); }
   .txn-dialog h2 { margin:0 0 8px; font-size:20px; }
   .txn-dialog p { color:#64748b; margin:0 0 16px; line-height:1.5; }
@@ -744,6 +744,7 @@
 <link rel="stylesheet" href="staff-dashboard.css" />
 <link rel="stylesheet" href="staff-glass.css" />
 <link rel="stylesheet" href="staff-pages.css" />
+  <link rel="stylesheet" href="responsive.css" />
 </head>
 <body class="staff-ui">
 <div class="app">

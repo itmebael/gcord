@@ -149,12 +149,21 @@
   .staff-ui .transaction-view .search-box { padding:10px 12px; min-height:44px; margin-bottom:14px; box-shadow:none; }
   .staff-ui .transaction-view .search-box input { font-size:16px; min-width:0; }
   .staff-ui .transaction-view .transaction-table { border-radius:14px; box-shadow:none; background:#ffffffc9; }
-  .staff-ui .transaction-view .transaction-row { grid-template-columns:minmax(0,1fr) auto; gap:10px 12px; padding:14px; min-height:0; }
+  .staff-ui .transaction-view .transaction-row { grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; padding:12px; min-height:0; }
   .staff-ui .transaction-view .transaction-row.head { display:none; }
   .staff-ui .transaction-view .transaction-row > *::before { display:none; }
+  .staff-ui .transaction-view .claimant-cell,
+  .staff-ui .transaction-view .time-cell,
+  .staff-ui .transaction-view .status-cell,
+  .staff-ui .transaction-view .actions-cell { justify-self:end; text-align:right; }
+  .staff-ui .transaction-view .amount,
+  .staff-ui .transaction-view .action-cell { justify-self:start; text-align:left; }
+  .staff-ui .transaction-view .actions-cell { display:flex; justify-content:flex-end; }
+  .staff-ui .transaction-view .transaction-ops { justify-content:flex-end; }
+  .staff-ui .transaction-view .transaction-op { width:40px; height:40px; }
   .staff-ui .transaction-view .ref-code { font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
   .staff-ui .transaction-view .ref-code br { display:none; }
-  .staff-ui .transaction-view .amount { text-align:right; font-size:15px; font-weight:700; }
+  .staff-ui .transaction-view .amount { text-align:left; font-size:15px; font-weight:700; }
   .staff-ui .transaction-view .status-pill { font-size:11px; padding:4px 8px; }
   .staff-ui .transaction-view .action-cell { justify-self:end; }
   .staff-ui .transaction-view .view-details { min-height:44px; padding:6px 8px; font-size:12px; gap:5px; }

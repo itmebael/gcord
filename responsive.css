@@ -1,0 +1,153 @@
+/* Shared viewport and narrow-screen safeguards for every application page. */
+html {
+  min-width: 0;
+  width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+:where(.app > *, .content-grid > *, .dashboard-grid > *, .panels > *, .stats > *, .form-grid > *, .summary-grid > *, .transaction-stats > *) {
+  min-width: 0;
+}
+
+img,
+video,
+canvas,
+iframe {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea,
+button {
+  max-width: 100%;
+}
+
+/* Native dialogs should remain centered and reachable on short screens. */
+dialog[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+@media (max-width: 840px) {
+  .app {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .main,
+  main,
+  .page,
+  .content,
+  .content-grid,
+  .dashboard-grid,
+  .panels,
+  .report-shell,
+  .transaction-shell,
+  .scan-shell,
+  .duplicate-shell,
+  .notification-shell {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .sidebar {
+    position: relative !important;
+    top: auto !important;
+    width: auto;
+    max-width: calc(100% - 24px);
+    height: auto !important;
+    max-height: none;
+    margin: 12px !important;
+  }
+
+  .menu {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  }
+
+  .table-wrap,
+  .table-scroll,
+  .transaction-table,
+  .report-table-scroll,
+  .earnings-table-wrap,
+  .log-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 560px) {
+  .main,
+  main {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .page,
+  .panel,
+  .card,
+  .scan-card,
+  .list-card,
+  .profile-body,
+  .notification-shell,
+  .transaction-shell,
+  .duplicate-shell,
+  .report-shell {
+    max-width: 100%;
+  }
+
+  .form-grid.two,
+  .detail-grid,
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .page-header,
+  .staff-page-topbar,
+  .staff-page-banner,
+  .transaction-header,
+  .modal-actions,
+  .txn-dialog-actions {
+    flex-wrap: wrap;
+  }
+
+  .txn-dialog,
+  .modal,
+  .staff-report-dialog,
+  .receipt-duplicate-dialog {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 18px;
+  }
+
+  table {
+    min-width: 620px;
+  }
+}
+
+@media (max-width: 360px) {
+  .menu {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main,
+  main {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
