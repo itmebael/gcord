@@ -35,7 +35,8 @@ body { background: radial-gradient(ellipse at 0 0, #bed9ff, transparent 65%), li
 .staff-legend i.danger { background: #ef4956; }
 .staff-trend-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 18px; }
 .staff-day { min-width: 0; text-align: center; }
-.staff-bar-pair { height: 145px; display: flex; justify-content: center; align-items: flex-end; gap: 3px; border-bottom: 1px solid #deebf5; }
+.staff-bar-pair { height: 145px; position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 3px; border-bottom: 1px solid #deebf5; }
+.staff-bar-pair .staff-day-count { position: absolute; top: 0; left: 0; right: 0; margin: 0; color: #385a87; font-size: 10px; font-weight: 800; line-height: 1; }
 .staff-bar-pair i { width: 13px; border-radius: 5px 5px 0 0; background: linear-gradient(#428fff, #0052cc); }
 .staff-bar-pair i.duplicate { background: linear-gradient(#ff8187, #ea3947); }
 .staff-day span { display: block; font-size: 10px; color: #516f8d; margin-top: 9px; }

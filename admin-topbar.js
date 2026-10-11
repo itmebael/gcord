@@ -106,12 +106,6 @@
             '</svg>' +
             '<span class="badge" id="adminNotifBadge">0</span>' +
           '</button>' +
-          '<button class="avatar-btn" id="adminSettingsBtn" type="button" aria-label="Admin settings" aria-expanded="false" aria-controls="adminSettingsDropdown">' +
-            '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">' +
-              '<circle cx="12" cy="8" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>' +
-            '</svg>' +
-          '</button>' +
-
           '<div class="admin-dropdown" id="adminNotifDropdown" role="menu" aria-label="Notifications">' +
             '<div class="drop-title"><strong>Notifications</strong><div class="drop-actions"><span id="adminNotifCountLabel">0 new</span><button type="button" id="adminClearNotifs">Clear all</button></div></div>' +
             '<div class="notif-scroll" id="adminNotifList">' +
@@ -248,18 +242,12 @@
     var settingsDrop = document.getElementById('adminSettingsDropdown');
     var logoutBtn = document.getElementById('adminLogoutBtn');
     var clearNotifs = document.getElementById('adminClearNotifs');
-    if (!notifBtn || !settingsBtn) return;
+    if (!notifBtn) return;
 
     notifBtn.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
       toggleDropdown(notifBtn, notifDrop);
-    });
-
-    settingsBtn.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleDropdown(settingsBtn, settingsDrop);
     });
 
     if (logoutBtn) {

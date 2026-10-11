@@ -165,21 +165,6 @@
     max-width: 360px;
   }
 
-  .features-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
-  .features-list li {
-    display: flex; align-items: flex-start; gap: 13px; padding: 6px 10px;
-    border-radius: 11px; margin-left: -10px; transition: background 0.18s;
-  }
-  .features-list li:hover { background: rgba(0,82,204,0.05); }
-  .feat-icon {
-    width: 44px; height: 44px; border-radius: 12px; background: #EAF3FF;
-    border: 1px solid #D6E8FF;
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    box-shadow: none;
-  }
-  .feat-text strong { font-size: 14px; font-weight: 700; display: block; color: var(--ink); letter-spacing: -0.005em; }
-  .feat-text span { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
-
   /* ============ PHONE MOCKUP — 3D ============ */
   .hero-center {
     display: flex; justify-content: center; align-items: center; position: relative;
@@ -401,11 +386,17 @@
     border-radius: 8px; font-size: 13.5px; color: var(--text); outline: none;
     transition: border-color 0.15s, box-shadow 0.15s, background 0.15s; background: white;
   }
+  .input-wrap select {
+    display: block; box-sizing: border-box; min-width: 0; width: 100%; height: 52px;
+    padding: 0 13px; border: 1.5px solid #D3DDEA; border-radius: 8px;
+    font: inherit; font-size: 13.5px; color: var(--text); outline: none; background: white;
+  }
+  .input-wrap select:focus { border-color: var(--blue); box-shadow: 0 0 0 3.5px rgba(0,82,204,0.1); }
   .input-wrap input::placeholder { color: var(--muted-soft); }
   .input-wrap input:focus { border-color: var(--blue); background: white; box-shadow: 0 0 0 3.5px rgba(0,82,204,0.1); }
   .input-wrap input[aria-invalid="true"] { border-color: #DC2626; background: #FFF5F5; }
   .input-wrap input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3.5px rgba(220,38,38,.15); }
-  #signupView .password-error { color: #DC2626; font-size: 13px; margin: 8px 0 0; }
+  .signup-dialog .password-error { color: #DC2626; font-size: 13px; margin: 0; }
   .input-wrap .eye { position:absolute; right:5px; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:44px; height:44px; padding:0; margin:0; border:0; border-radius:8px; background:transparent; cursor:pointer; color:var(--muted-soft); }
   .input-wrap .eye svg { display:block; position:static; transform:none; width:18px; height:18px; pointer-events:none; }
   /* Keep the custom visibility button when Edge offers its own reveal control. */
@@ -446,14 +437,52 @@
     display: none;
   }
 
-  /* ============ SIGN UP ============ */
+  /* ============ SIGN UP MODAL ============ */
   .login-card::-webkit-scrollbar { width: 8px; }
   .login-card::-webkit-scrollbar-thumb { background: #D3DDEA; border-radius: 8px; }
   .login-card::-webkit-scrollbar-track { background: transparent; }
-  #signupView { animation: rise 0.5s cubic-bezier(.16,1,.3,1) forwards; }
-  #signupView h2 { text-align: center; font-size: 21px; font-weight: 800; margin-bottom: 5px; color: var(--ink); letter-spacing: -0.01em; }
-  #signupView > p { text-align: center; font-size: 12.5px; color: var(--ink-soft); margin-bottom: 20px; }
-  #signupView .form-group { margin-bottom: 14px; }
+  .signup-dialog { width: min(720px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 0; overflow: visible; background: transparent; color: var(--text); }
+  .signup-dialog::backdrop { background: rgba(10,25,48,.48); backdrop-filter: blur(4px); }
+  .signup-dialog.modal { width: min(720px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); overflow: auto; padding: 24px; border: 1px solid #DCE8F6; border-radius: 20px; background: #fff; color: var(--text); box-shadow: 0 28px 80px rgba(15,23,42,.22); }
+  .signup-dialog h2 { margin: 0 0 6px; color: var(--ink); font-size: 21px; font-weight: 800; text-align: left; }
+  .signup-dialog .sub { margin: 0 0 18px; color: #64748B; font-size: 13px; text-align: left; }
+  .form-grid { display: grid; gap: 12px; min-width: 0; }
+  .form-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .field { display: grid; gap: 6px; min-width: 0; }
+  .field label { color: #475569; font-size: 12px; font-weight: 700; }
+  .required-mark { color: #DC2626; }
+  .field input, .field select { box-sizing: border-box; width: 100%; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid rgba(10,37,64,.14); border-radius: 12px; outline: 0; background: #fff; color: var(--text); font: inherit; font-size: 14px; }
+  .signup-dialog .field { position: relative; }
+  .signup-dialog .password-field > input { padding-right: 48px; }
+  .password-toggle { position: absolute; right: 7px; top: 29px; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #64748B; cursor: pointer; }
+  .password-toggle:hover { background: #F1F5F9; color: var(--blue); }
+  .password-toggle svg { width: 18px; height: 18px; }
+  .password-meter { height: 7px; margin-top: 9px; overflow: hidden; border-radius: 99px; background: #E5E7EB; }
+  .password-meter-fill { display: block; width: 0; height: 100%; border-radius: inherit; background: #DC2626; transition: width .2s, background .2s; }
+  .password-strength { display: flex; justify-content: flex-end; margin-top: 4px; color: #64748B; font-size: 11px; font-weight: 700; }
+  .password-strength[data-strength="weak"] { color: #B91C1C; }
+  .password-strength[data-strength="fair"] { color: #B45309; }
+  .password-strength[data-strength="strong"] { color: #15803D; }
+  .password-rules { display: grid; gap: 5px; margin: 9px 0 2px; padding: 10px 12px; border-radius: 10px; background: #F8FAFC; list-style: none; }
+  .password-rules-title { margin-bottom: 2px; color: #475569; font-size: 12px; font-weight: 700; }
+  .password-rules li { color: #64748B; font-size: 12px; }
+  .password-rules li::before { content: '×'; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 7px; border: 1px solid #94A3B8; border-radius: 50%; font-weight: 700; }
+  .password-rules li.met { color: #15803D; }
+  .password-rules li.met::before { content: '✓'; border-color: #16A34A; }
+  .field input:focus, .field select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,82,204,.1); }
+  .field small { color: var(--muted); font-size: 11px; }
+  .signup-dialog .location-status { margin: 0; color: var(--muted); font-size: 12px; }
+  .signup-dialog .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  .signup-dialog .btn { min-height: 42px; padding: 0 16px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
+  .signup-dialog .btn.ghost { background: #F1F5F9; color: #475569; }
+  .signup-dialog .btn.primary { background: linear-gradient(135deg, var(--blue), var(--blue-deep)); color: #fff; }
+  .signup-dialog .btn:disabled { cursor: wait; opacity: .65; }
+  @media (max-width: 560px) {
+    .signup-dialog.modal { padding: 18px; }
+    .form-grid.two { grid-template-columns: 1fr; }
+    .signup-dialog .modal-actions { flex-direction: column-reverse; }
+    .signup-dialog .btn { width: 100%; }
+  }
   .file-input {
     width: 100%; padding: 12px 13px; border: 1.5px solid #D3DDEA; border-radius: 8px;
     font-size: 13px; color: var(--text); background: white; cursor: pointer; transition: border-color .15s, box-shadow .15s;
@@ -1035,44 +1064,6 @@
       </div>
       <h1>Your GCash<br>Transactions.<span class="accent">All in One Place.</span></h1>
       <p class="hero-desc">GCORD (Web-Based G-Cash Cash-Out Transaction Recording) lets you scan receipts, record cash-out transactions, monitor records, detect duplicates, and generate reports with ease and security.</p>
-      <ul class="features-list">
-        <li>
-          <div class="feat-icon">
-            <svg width="16" height="16" fill="none" stroke="#0052CC" stroke-width="1.6" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-          </div>
-          <div class="feat-text">
-            <strong>Complete Records</strong>
-            <span>Access and export your GCash transaction history anytime.</span>
-          </div>
-        </li>
-        <li>
-          <div class="feat-icon">
-            <svg width="16" height="16" fill="none" stroke="#0052CC" stroke-width="1.6" viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/></svg>
-          </div>
-          <div class="feat-text">
-            <strong>Smart Organization</strong>
-            <span>Filter, search, and sort transactions in just a few clicks.</span>
-          </div>
-        </li>
-        <li>
-          <div class="feat-icon">
-            <svg width="16" height="16" fill="none" stroke="#0052CC" stroke-width="1.6" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5l8-3z"/></svg>
-          </div>
-          <div class="feat-text">
-            <strong>Secure &amp; Private</strong>
-            <span>Your data is protected with bank-level security and encryption.</span>
-          </div>
-        </li>
-        <li>
-          <div class="feat-icon">
-            <svg width="16" height="16" fill="none" stroke="#0052CC" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
-          </div>
-          <div class="feat-text">
-            <strong>Always Accessible</strong>
-            <span>Access your records 24/7 from any device, anywhere.</span>
-          </div>
-        </li>
-      </ul>
     </div>
 
     <!-- PHONE MOCKUP -->
@@ -1235,61 +1226,7 @@
         </div>
         </div><!-- /loginView -->
 
-        <!-- SIGN UP VIEW -->
-        <div id="signupView" hidden>
-          <h2>Create your GCORD account</h2>
-          <p>Register to record G-Cash cash-out transactions.</p>
 
-          <div class="form-group">
-            <label for="suLastName">Last Name</label>
-            <div class="input-wrap"><input type="text" id="suLastName" autocomplete="family-name" maxlength="80" required placeholder="Last Name" /></div>
-          </div>
-
-          <div class="form-group">
-            <label for="suFirstName">First Name</label>
-            <div class="input-wrap"><input type="text" id="suFirstName" autocomplete="given-name" maxlength="80" required placeholder="First Name" /></div>
-          </div>
-
-          <div class="form-group">
-            <label for="suMiddleName">Middle Name</label>
-            <div class="input-wrap"><input type="text" id="suMiddleName" autocomplete="additional-name" maxlength="80"  placeholder="Middle Name (optional)" /></div>
-          </div>
-
-          <div class="form-group">
-            <label for="suExtensionName">Extension Name (e.g., Sr., Jr.)</label>
-            <div class="input-wrap"><input type="text" id="suExtensionName" autocomplete="honorific-suffix" maxlength="80"  placeholder="Extension Name (e.g., Sr., Jr.) (optional)" /></div>
-          </div>
-
-          <div class="form-group">
-            <label>Email</label>
-            <div class="input-wrap">
-              <svg class="lead" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M.05 3.555A2 2 0 0 1 2 2h12a2 2 0 0 1 1.95 1.555L8 8.414.05 3.555zM0 4.697v7.104l5.803-3.558L0 4.697zM6.761 8.83l-6.57 4.027A2 2 0 0 0 2 14h12a2 2 0 0 0 1.808-1.144l-6.57-4.027L8 9.586l-1.239-.757zm3.436-.586L16 11.801V4.697l-5.803 3.546z"/></svg>
-              <input type="email" id="suEmail" placeholder="you@email.com" autocomplete="email" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label>Password</label>
-            <div class="input-wrap">
-              <svg class="lead" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-              <input type="password" id="suPassword" placeholder="12+ characters, Aa, number, symbol" autocomplete="new-password" /><button class="eye" type="button" aria-label="Show password" aria-controls="suPassword" aria-pressed="false" onclick="const input=document.getElementById('suPassword'); input.type=input.type==='password'?'text':'password'; this.setAttribute('aria-pressed',String(input.type==='text')); this.setAttribute('aria-label',input.type==='text'?'Hide password':'Show password');"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label>Confirm Password</label>
-            <div class="input-wrap">
-              <svg class="lead" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-              <input type="password" id="suConfirmPassword" placeholder="Re-enter your password" autocomplete="new-password" /><button class="eye" type="button" aria-label="Show password" aria-controls="suConfirmPassword" aria-pressed="false" onclick="const input=document.getElementById('suConfirmPassword'); input.type=input.type==='password'?'text':'password'; this.setAttribute('aria-pressed',String(input.type==='text')); this.setAttribute('aria-label',input.type==='text'?'Hide password':'Show password');"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button>
-            </div>
-          </div>
-
-          <button class="btn-login" type="button" id="suSubmit">
-            <svg width="14" height="14" fill="none" stroke="white" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-            Create Account
-          </button>
-          <div class="login-footer">Already have an account? <a href="#" id="showLogin">Log in</a></div>
-        </div>
       </div>
     </div>
       </div>
@@ -1337,6 +1274,105 @@
     </div>
   </div>
 </section>
+
+
+<dialog id="signupView" class="signup-dialog modal" aria-modal="true" aria-labelledby="signupTitle">
+  <h2 id="signupTitle">Create Account</h2>
+  <p class="sub">Create your GCORD account to record G-Cash cash-out transactions.</p>
+  <p class="sub required-note"><span class="required-mark" aria-hidden="true">*</span> Required field</p>
+  <form id="signupForm" class="form-grid" novalidate>
+    <div class="form-grid two">
+      <div class="field">
+        <label for="suLastName">Last Name <span class="required-mark" aria-label="required">*</span></label>
+        <input type="text" id="suLastName" name="last_name" class="name-input" autocomplete="family-name" maxlength="80" required placeholder="Last Name">
+      </div>
+      <div class="field">
+        <label for="suMiddleName">Middle Name <span class="required-mark" aria-label="required">*</span></label>
+        <input type="text" id="suMiddleName" name="middle_name" class="name-input" autocomplete="additional-name" maxlength="80" required placeholder="Middle Name">
+      </div>
+    </div>
+    <div class="form-grid two">
+      <div class="field">
+        <label for="suFirstName">First Name <span class="required-mark" aria-label="required">*</span></label>
+        <input type="text" id="suFirstName" name="first_name" class="name-input" autocomplete="given-name" maxlength="80" required placeholder="First Name">
+      </div>
+      <div class="field">
+        <label for="suExtensionName">Suffix <span>(optional)</span></label>
+        <input type="text" id="suExtensionName" name="extension_name" class="name-input" autocomplete="honorific-suffix" maxlength="80" placeholder="Jr., Sr., II, III">
+      </div>
+    </div>
+    <div class="field">
+      <label for="suBirthday">Date of Birth <span class="required-mark" aria-label="required">*</span></label>
+      <input type="date" id="suBirthday" name="birthday" autocomplete="bday" required>
+    </div>
+    <div class="form-grid two">
+      <div class="field">
+        <label for="suSex">Sex <span class="required-mark" aria-label="required">*</span></label>
+        <select id="suSex" name="sex" required><option value="" selected disabled>Select sex</option><option value="Female">Female</option><option value="Male">Male</option></select>
+      </div>
+      <div class="field">
+        <label for="suCivilStatus">Civil Status <span class="required-mark" aria-label="required">*</span></label>
+        <select id="suCivilStatus" name="civil_status" required><option value="" selected disabled>Select civil status</option><option value="Single">Single</option><option value="Married">Married</option><option value="Widowed">Widowed</option><option value="Separated">Separated</option><option value="Divorced">Divorced</option></select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="suRegion">Region <span class="required-mark" aria-label="required">*</span></label>
+      <select id="suRegion" name="region" required><option value="">Loading regions?</option></select>
+    </div>
+    <div class="field">
+      <label for="suProvince">Province <span class="required-mark" aria-label="required">*</span></label>
+      <select id="suProvince" name="province" required disabled><option value="">Select a region first</option></select>
+    </div>
+    <div class="field">
+      <label for="suCity">City / Municipality <span class="required-mark" aria-label="required">*</span></label>
+      <select id="suCity" name="city" required disabled><option value="">Select a province first</option></select>
+    </div>
+    <div class="field">
+      <label for="suBarangay">Barangay <span class="required-mark" aria-label="required">*</span></label>
+      <select id="suBarangay" name="barangay" required disabled><option value="">Select a city / municipality first</option></select>
+    </div>
+    <div class="field">
+      <label for="suStreet">Street / Sitio / Purok <span>(optional)</span></label>
+      <input type="text" id="suStreet" name="street" class="name-input" maxlength="160" autocomplete="street-address" placeholder="House no., street, sitio, or purok">
+    </div>
+    <p id="signupLocationStatus" class="location-status" role="status" aria-live="polite" hidden></p>
+    <div class="field">
+      <label for="suEmail">Email Address <span class="required-mark" aria-label="required">*</span></label>
+      <input type="email" id="suEmail" name="email" autocomplete="email" required placeholder="you@email.com">
+    </div>
+    <div class="field">
+      <label for="suPhone">Mobile Number <span>(optional)</span></label>
+      <input type="tel" id="suPhone" name="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="e.g. +63 9123456789">
+      <small>Include your country code, such as +63.</small>
+    </div>
+    <div class="field password-field">
+      <label for="suPassword">Password <span class="required-mark" aria-label="required">*</span></label>
+      <input type="password" id="suPassword" name="password" autocomplete="new-password" required placeholder="Create a strong password">
+      <button class="password-toggle" type="button" data-password-toggle="suPassword" aria-label="Show password" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      <div class="password-meter" role="progressbar" aria-label="Password strength" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="suPasswordMeter" class="password-meter-fill"></span></div>
+      <div id="suPasswordStrength" class="password-strength" aria-live="polite"></div>
+      <ul id="suPasswordRules" class="password-rules" aria-label="Password requirements">
+        <li class="password-rules-title">Password must contain:</li>
+        <li data-rule="length">At least 12 characters</li>
+        <li data-rule="upper">One uppercase letter (A–Z)</li>
+        <li data-rule="lower">One lowercase letter (a–z)</li>
+        <li data-rule="number">One number (0–9)</li>
+        <li data-rule="special">One special character</li>
+      </ul>
+    </div>
+    <div class="field password-field">
+      <label for="suConfirmPassword">Confirm Password <span class="required-mark" aria-label="required">*</span></label>
+      <input type="password" id="suConfirmPassword" name="password_confirmation" autocomplete="new-password" required placeholder="Re-enter your password">
+      <button class="password-toggle" type="button" data-password-toggle="suConfirmPassword" aria-label="Show password" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      <p id="suPasswordMismatch" class="password-error" role="alert" aria-live="polite"></p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" type="button" id="cancelSignup">Cancel</button>
+      <button class="btn primary" type="submit" id="suSubmit">Create Account</button>
+    </div>
+    <div class="login-footer">Already have an account? <a href="#" id="showLogin">Log in</a></div>
+  </form>
+</dialog>
 
 <!-- FEATURES -->
 <section class="feature-showcase" id="features">
@@ -1711,13 +1747,62 @@ function togglePwd() {
   const showSignup = document.getElementById('showSignup');
   const showLogin = document.getElementById('showLogin');
   const submit = document.getElementById('suSubmit');
+  const signupForm = document.getElementById('signupForm');
   const passwordInput = document.getElementById('suPassword');
   const confirmInput = document.getElementById('suConfirmPassword');
-  const mismatchMessage = document.createElement('p');
-  mismatchMessage.id = 'suPasswordMismatch';
-  mismatchMessage.className = 'password-error';
-  mismatchMessage.setAttribute('aria-live', 'polite');
-  confirmInput.closest('.form-group').appendChild(mismatchMessage);
+  const passwordMeter = document.getElementById('suPasswordMeter');
+  const passwordStrength = document.getElementById('suPasswordStrength');
+  const passwordProgress = passwordInput.parentElement.querySelector('[role="progressbar"]');
+  function capitalizeWords(value) {
+    return value.replace(/(^|[\s'-])([\p{L}])/gu, function (match, separator, letter) {
+      return separator + letter.toLocaleUpperCase();
+    });
+  }
+  ['suFirstName', 'suMiddleName', 'suLastName', 'suExtensionName', 'suStreet'].forEach((id) => {
+    const input = document.getElementById(id);
+    input.addEventListener('input', () => {
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const formatted = capitalizeWords(input.value);
+      if (formatted !== input.value) {
+        input.value = formatted;
+        input.setSelectionRange(start, end);
+      }
+    });
+  });
+  const mismatchMessage = document.getElementById('suPasswordMismatch');
+  function updatePasswordFeedback() {
+    const value = passwordInput.value;
+    const checks = {
+      length: Array.from(value).length >= 12,
+      upper: /[A-Z]/.test(value),
+      lower: /[a-z]/.test(value),
+      number: /\d/.test(value),
+      special: /[^A-Za-z0-9\s]/.test(value)
+    };
+    let score = 0;
+    Object.keys(checks).forEach((key) => {
+      const item = document.querySelector('#suPasswordRules [data-rule="' + key + '"]');
+      item.classList.toggle('met', checks[key]);
+      if (checks[key]) score += 1;
+    });
+    passwordMeter.style.width = (score * 20) + '%';
+    passwordMeter.style.background = score <= 2 ? '#DC2626' : score <= 4 ? '#D97706' : '#16A34A';
+    passwordProgress.setAttribute('aria-valuenow', String(score));
+    const label = value ? (score <= 2 ? 'Weak' : score <= 4 ? 'Fair' : 'Strong') : '';
+    passwordStrength.textContent = label;
+    passwordStrength.dataset.strength = label.toLowerCase();
+    validatePasswordMatch();
+  }
+  document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const input = document.getElementById(button.dataset.passwordToggle);
+      input.type = input.type === 'password' ? 'text' : 'password';
+      const visible = input.type === 'text';
+      button.setAttribute('aria-pressed', String(visible));
+      button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    });
+  });
   function validatePasswordMatch(force = false) {
     const mismatch = (force || confirmInput.value.length > 0) && passwordInput.value !== confirmInput.value;
     [passwordInput, confirmInput].forEach((input) => {
@@ -1726,27 +1811,40 @@ function togglePwd() {
     mismatchMessage.textContent = mismatch ? 'Passwords do not match.' : '';
     return !mismatch;
   }
-  [passwordInput, confirmInput].forEach((input) => {
-    input.setAttribute('aria-describedby', mismatchMessage.id);
-    input.addEventListener('input', () => validatePasswordMatch());
-  });
+  passwordInput.addEventListener('input', updatePasswordFeedback);
+  confirmInput.addEventListener('input', () => validatePasswordMatch());
+  confirmInput.setAttribute('aria-describedby', mismatchMessage.id);
 
   function show(view) {
     const isSignup = view === 'signup';
-    signupView.hidden = !isSignup;
-    loginView.hidden = isSignup;
+    if (isSignup) {
+      loginView.hidden = true;
+      if (!signupView.open) signupView.showModal();
+      document.getElementById('suLastName').focus();
+    } else {
+      if (signupView.open) signupView.close();
+      loginView.hidden = false;
+    }
   }
   if (showSignup) showSignup.addEventListener('click', (e) => { e.preventDefault(); show('signup'); });
   if (showLogin) showLogin.addEventListener('click', (e) => { e.preventDefault(); show('login'); });
+  document.getElementById('cancelSignup').addEventListener('click', () => show('login'));
+  signupView.addEventListener('close', () => { loginView.hidden = false; });
 
-  if (submit) submit.addEventListener('click', async () => {
+  if (signupForm) signupForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
     const firstName = document.getElementById('suFirstName').value.trim();
     const lastName = document.getElementById('suLastName').value.trim();
+    const middleName = document.getElementById('suMiddleName').value.trim();
     const email = (document.getElementById('suEmail') && document.getElementById('suEmail').value.trim()) || '';
     const password = (document.getElementById('suPassword') && document.getElementById('suPassword').value) || '';
     const confirmPassword = (document.getElementById('suConfirmPassword') && document.getElementById('suConfirmPassword').value) || '';
-    if (!firstName || !lastName || !email || !password || !confirmPassword) { alert('Please fill in all required fields.'); return; }
-    if (!document.getElementById('suEmail').reportValidity()) return;
+    if (!firstName || !middleName || !lastName || !email || !password || !confirmPassword) { alert('Please fill in all required fields.'); return; }
+    const requiredSignupFields = ['suEmail', 'suBirthday', 'suSex', 'suCivilStatus', 'suRegion', 'suProvince', 'suCity', 'suBarangay'];
+    for (const fieldId of requiredSignupFields) {
+      const field = document.getElementById(fieldId);
+      if (!field.reportValidity()) return;
+    }
     if (!validatePasswordMatch(true)) { confirmInput.focus(); return; }
     try { GcordIdentity.checkPassword(password); } catch (err) { alert(err.message); return; }
     submit.disabled = true;
@@ -1755,9 +1853,14 @@ function togglePwd() {
       await GcordIdentity.signup({
         first_name: firstName,
         last_name: lastName,
-        middle_name: document.getElementById('suMiddleName').value.trim(),
+        middle_name: middleName,
         extension_name: document.getElementById('suExtensionName').value.trim(),
+        birthday: document.getElementById('suBirthday').value,
+        sex: document.getElementById('suSex').value,
+        civil_status: document.getElementById('suCivilStatus').value,
+        address: GcordSignupLocation.getValues(),
         email: email,
+        phone: document.getElementById('suPhone').value.trim(),
         password: password
       });
 
@@ -1822,6 +1925,7 @@ function togglePwd() {
   });
 })();
 </script>
+<script src="signup-location.js"></script>
 <script src="verified-auth.js"></script>
 </body>
 </html>

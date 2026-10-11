@@ -112,6 +112,8 @@
     backdrop-filter: blur(18px);
   }
   .scan-card { max-width: 860px; margin: 0 auto; }
+  .admin-scan-user[hidden] { display: none !important; }
+  .admin-scan-user select { width: 100%; min-height: 44px; border: 1px solid rgba(10,37,64,0.14); border-radius: 12px; padding: 0 14px; color: #152b53; background: #fff; font: inherit; }
   .mode-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -418,6 +420,10 @@
       <header class="staff-page-banner"><p class="staff-page-kicker">YOUR WORKSPACE</p><h1>Scan &amp; Record</h1><p>Record a receipt with your camera, an image, or manual entry.</p></header>
       <section class="scan-shell">
         <div class="scan-card">
+          <div class="field admin-scan-user" id="scanUserField" hidden>
+            <label for="scanUserSelect">Record transaction for</label>
+            <select id="scanUserSelect" class="field-input" aria-label="Choose the user this transaction belongs to"></select>
+          </div>
           <div class="mode-tabs" role="tablist" aria-label="Scan mode">
             <button class="mode-tab active" type="button" role="tab" data-mode="camera" aria-selected="true">
               <svg width="19" height="19" fill="currentColor" viewBox="0 0 24 24"><path d="M4 7h4l1.5-2h5L16 7h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>
@@ -546,7 +552,7 @@
         </div>
         <div class="field">
           <label for="resultTime">Time</label>
-          <input id="resultTime" name="time" type="text" placeholder="10:42 AM" required />
+          <input id="resultTime" name="time" type="text" placeholder="10:42 AM" />
         </div>
       </div>
       <div class="actions" style="grid-template-columns:1fr 1fr;">
@@ -566,13 +572,38 @@
 <script src="supabase-config.js"></script>
 <script src="supabase-api.js"></script>
 <script src="transactions.js?v=20261004-recipient-8"></script>
+<script src="admin-sidebar.js"></script>
 <script src="sidebar.js"></script>
 <script src="scanner-ocr.js"></script>
 <script src="scanner-auto-capture.js"></script>
 <script>
 (function () {
   if (window.location.protocol === 'file:') return;
-  if (!GcordAPI.requireAuth()) return;
+  var sessionUser = GcordAPI.requireAuth();
+  if (!sessionUser) return;
+  var scanUserField = document.getElementById('scanUserField');
+  var scanUserSelect = document.getElementById('scanUserSelect');
+  var scanUserOptionsReady = Promise.resolve();
+  if (GcordAPI.isAdmin(sessionUser)) {
+    scanUserField.hidden = false;
+    scanUserOptionsReady = GcordAPI.listUsers().then(function (users) {
+      scanUserSelect.innerHTML = '';
+      users.forEach(function (user) {
+        var option = document.createElement('option');
+        option.value = String(user.id);
+        var name = user.full_name || [user.first_name, user.middle_name, user.last_name, user.extension_name].filter(Boolean).join(' ') || user.username || ('User #' + user.id);
+        var role = user.role === 'super_admin' ? 'Super Admin' : (user.role === 'admin' ? 'Admin' : 'Staff');
+        option.textContent = name + ' (' + role + ')' + (String(user.id) === String(sessionUser.id) ? ' — Me' : '');
+        option.selected = String(user.id) === String(sessionUser.id);
+        scanUserSelect.appendChild(option);
+      });
+    }).catch(function () {
+      var option = document.createElement('option');
+      option.value = String(sessionUser.id);
+      option.textContent = 'My account';
+      scanUserSelect.appendChild(option);
+    });
+  }
 
   var video = document.getElementById('cameraVideo');
   var preview = document.getElementById('capturePreview');
@@ -721,9 +752,11 @@
     var message = duplicateDialog.querySelector('[data-duplicate="save"]');
     message.textContent = 'Recording blocked duplicate...';
     try {
-      await GcordAPI.recordDuplicateScan(duplicateDialog.dataset.ref);
+      var record = await GcordAPI.recordDuplicateScan(duplicateDialog.dataset.ref);
       duplicateDialog.dataset.recorded = 'true';
-      message.textContent = 'Blocked duplicate recorded. You can view it in My Transactions.';
+      message.textContent = record.alreadyRecorded
+        ? 'Repeat duplicate declined. The existing record remains; no second record was created.'
+        : 'Blocked duplicate recorded. You can view it in My Transactions.';
     } catch (error) {
       message.textContent = 'Could not record duplicate. ' + (error.message || 'Please try again.');
     } finally {
@@ -830,6 +863,7 @@
       if (!input) return;
       if (input.readOnly && !input.name) return;
       var value = String(input.value || '').trim();
+      var optionalReceiptTime = input.name === 'time' && form.id === 'resultForm';
       if (input.name === 'number' && value) {
         value = value.replace(/\s+/g, '');
         var normalized = GcordTransactions.normalizeNumber(value);
@@ -837,7 +871,7 @@
         input.value = value;
         data.number = value;
       }
-      var message = !value ? 'Enter ' + (labels[input.name] || 'this field') + '.' : '';
+      var message = !value && !optionalReceiptTime ? 'Enter ' + (labels[input.name] || 'this field') + '.' : '';
       if (value && input.name === 'ref' && GcordTransactions.normalizeRef(value).length < 13) message = 'Reference Number must contain at least 13 digits. Check it against the receipt.';
       if (value && input.name === 'number' && !/^09\d{9}$/.test(value)) {
         var digits = value.replace(/\D/g, '');
@@ -880,6 +914,17 @@
       window.location.href = 'login.html';
       return null;
     }
+    await scanUserOptionsReady;
+    // A duplicate was already detected by the warning flow; never save the
+    // same receipt again through the manual/result form submit button.
+    var original = await GcordTransactions.findByRef(data.ref);
+    if (original) {
+      var duplicateBanner = source === 'manual' ? document.getElementById('manualDupBanner') : dupBanner;
+      duplicateBanner.classList.add('show');
+      duplicateBanner.textContent = claimMessage(original);
+      await showDuplicatePopup(original, data.ref, false);
+      return { isDuplicate: true, alreadyBlocked: true };
+    }
     var result = await GcordTransactions.addTransaction({
       recipient: data.recipient,
       claimant_name: data.claimant,
@@ -889,7 +934,7 @@
       date: data.date,
       time: data.time,
       source: source,
-      created_by_user_id: user.id,
+      created_by_user_id: GcordAPI.isAdmin(user) && scanUserSelect.value ? scanUserSelect.value : user.id,
       actor_name: user.full_name || user.username,
       actor_role: user.role || 'staff'
     });

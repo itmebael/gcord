@@ -168,7 +168,7 @@
   }
 
   function formatTime(timeStr) {
-    if (!timeStr) return '—';
+    if (!timeStr) return 'Not Available';
     var raw = String(timeStr);
     if (/AM|PM/i.test(raw)) return raw;
     var parts = raw.split(':');
@@ -219,6 +219,10 @@
       recordedDate: formatRecordedDate(row.created_at),
       recordedTime: formatRecordedTime(row.created_at),
       status: row.status === 'duplicate' ? 'duplicate' : 'verified',
+      isDeleted: row.is_deleted === true,
+      deletedAt: row.deleted_at || null,
+      deletedBy: row.deleted_by_user_id == null ? null : String(row.deleted_by_user_id),
+      deletionReason: row.deletion_reason || '',
       source: row.source || 'scan',
       createdAt: row.created_at,
       createdBy: row.created_by_user_id
@@ -383,58 +387,42 @@
     var username = String(payload.username || '').trim() ||
       String(payload.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '');
     var password = String(payload.password || '').trim();
-    if (password.length < 8) throw new Error('Password must be at least 8 characters.');
+    if (Array.from(password).length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) ||
+        !/\d/.test(password) || !/[^A-Za-z0-9\s]/.test(password)) {
+      throw new Error('Use at least 8 characters with uppercase, lowercase, a number, and a special character.');
+    }
 
     var role = payload.role || 'staff';
     if (role !== 'staff' && role !== 'admin') {
       throw new Error('Role must be Staff or Admin.');
     }
 
-    var passwordHash = await hashPassword(password);
-    var row = {
-      username: username,
-      email: String(payload.email || '').trim().toLowerCase(),
-      password_hash: passwordHash,
-      first_name: String(payload.first_name || '').trim(),
-      last_name: String(payload.last_name || '').trim(),
-      middle_initial: payload.middle_initial ? String(payload.middle_initial).trim() : null,
-      middle_name: payload.middle_name ? String(payload.middle_name).trim() : null,
-      extension_name: payload.extension_name ? String(payload.extension_name).trim() : null,
-      phone: payload.phone ? (normalizePhilippineMobile(payload.phone) || normalizeNumber(payload.phone)) : null,
-      role: role,
-      status: payload.status || 'active',
-      age: payload.age != null ? Number(payload.age) : null,
-      birthday: payload.birthday || null,
-      valid_id_url: payload.valid_id_url || null,
-      face_capture_url: payload.face_capture_url || null,
-      // Admin-created accounts are auto-verified; public signup uses pending
-      verification_status: payload.verification_status || 'verified',
-      verified_at: (payload.verification_status === 'pending') ? null : new Date().toISOString(),
-      verified_by_user_id: (payload.verification_status === 'pending') ? null : (getSession() && getSession().id) || null
-    };
-
-    var res = await sb.from('users').insert(row).select('id,username,email,first_name,last_name,middle_name,extension_name,full_name,phone,role,status,created_at').single();
-    if (res.error) throw res.error;
-
-    await sb.from('user_security_settings').insert({
-      user_id: res.data.id,
-      login_alerts: true,
-      duplicate_alerts: true,
-      require_reauth: false
+    var address = payload.address || {};
+    var result = await sb.rpc('app_admin_create_user', {
+      p_details: {
+        email: String(payload.email || '').trim().toLowerCase(),
+        password: password,
+        first_name: String(payload.first_name || '').trim(),
+        middle_name: payload.middle_name ? String(payload.middle_name).trim() : null,
+        last_name: String(payload.last_name || '').trim(),
+        extension_name: payload.extension_name ? String(payload.extension_name).trim() : null,
+        phone: payload.phone ? (normalizePhilippineMobile(payload.phone) || normalizeNumber(payload.phone)) : null,
+        role: role,
+        status: payload.status || 'active',
+        birthday: payload.birthday || null,
+        sex: payload.sex || null,
+        civil_status: payload.civil_status || null,
+        address: {
+          region: address.region || null,
+          province: address.province || null,
+          city: address.city || null,
+          barangay: address.barangay || null,
+          street: address.street || null
+        }
+      }
     });
-
-    var actor = getSession();
-    await sb.from('system_logs').insert({
-      actor_user_id: actor ? actor.id : null,
-      actor_name: actor ? actor.full_name : 'Admin',
-      actor_role: actor ? actor.role : 'admin',
-      action_code: 'create_admin',
-      message: 'Account created: ' + (res.data.full_name || res.data.email),
-      status: 'success',
-      icon: 'update'
-    });
-
-    return res.data;
+    if (result.error) throw result.error;
+    return result.data;
   }
 
   async function getOwnProfile() {
@@ -606,7 +594,7 @@
     var user = getSession();
     var q = sb
       .from('transactions')
-      .select('id,ref_no,recipient_name,claimant_name,recipient_number,amount,txn_date,txn_time,status,source,created_by_user_id,created_at')
+      .select('id,ref_no,recipient_name,claimant_name,recipient_number,amount,txn_date,txn_time,status,source,created_by_user_id,created_at,is_deleted,deleted_at,deleted_by_user_id,deletion_reason')
       .order('created_at', { ascending: false }).order('id', { ascending: false });
 
     if (options.userId) {
@@ -628,6 +616,8 @@
     if (options.status === 'verified' || options.status === 'duplicate') {
       q = q.eq('status', options.status);
     }
+    if (options.deletedOnly) q = q.eq('is_deleted', true);
+    else if (!options.includeDeleted) q = q.eq('is_deleted', false);
     // admin → all rows
 
     var rows = [], offset = 0;
@@ -639,6 +629,24 @@
       offset += res.data.length;
     }
     return rows.map(mapTransaction);
+  }
+
+  async function updateTransactionClaimant(id, claimantName) {
+    var result = await requireClient().rpc('app_edit_transaction_claimant', {
+      p_transaction_id: id,
+      p_claimant_name: String(claimantName || '').trim()
+    });
+    if (result.error) throw result.error;
+    return true;
+  }
+
+  async function softDeleteTransaction(id, reason) {
+    var result = await requireClient().rpc('app_soft_delete_transaction', {
+      p_transaction_id: id,
+      p_reason: String(reason || '').trim()
+    });
+    if (result.error) throw result.error;
+    return true;
   }
 
   async function getAdminReport(options) {
@@ -793,8 +801,18 @@
 
   async function recordDuplicateScan(ref) {
     var sb = requireClient();
-    await requireActiveSession();
-    var result = await sb.rpc('app_record_duplicate_scan', { p_ref: normalizeRef(ref) });
+    var user = await requireActiveSession();
+    var key = normalizeRef(ref);
+    // Fast path for repeat scans. The RPC also enforces this under a lock so
+    // two tabs scanning the same receipt simultaneously cannot add two rows.
+    var previous = await sb.from('transactions').select('id')
+      .eq('ref_no', key).eq('status', 'duplicate')
+      .eq('created_by_user_id', user.id).order('id', { ascending: true }).limit(1);
+    if (previous.error) throw previous.error;
+    if (previous.data && previous.data.length) {
+      return { transactionId: String(previous.data[0].id), isDuplicate: true, alreadyRecorded: true };
+    }
+    var result = await sb.rpc('app_record_duplicate_scan', { p_ref: key });
     if (result.error) {
       if (result.error.code === 'PGRST202' || result.error.code === '42883') {
         throw new Error('Apply database/record_duplicate_scan.sql in Supabase, then reload this page.');
@@ -802,7 +820,13 @@
       throw result.error;
     }
     if (!result.data) throw new Error('The database did not confirm the duplicate record.');
-    return { transactionId: result.data, isDuplicate: true };
+    var savedId = String(result.data);
+    var alreadyRecorded = savedId.charAt(0) === '-';
+    return {
+      transactionId: alreadyRecorded ? savedId.slice(1) : savedId,
+      isDuplicate: true,
+      alreadyRecorded: alreadyRecorded
+    };
   }
 
   async function addTransaction(payload) {
@@ -845,8 +869,6 @@
         txnTime = String(h).padStart(2, '0') + ':' + min + ':00';
       }
     }
-    if (!txnTime) txnTime = new Date().toTimeString().slice(0, 8);
-
     if (!ownerId) throw new Error('You must be logged in to save a transaction.');
 
     var insert = {
@@ -1019,6 +1041,7 @@
             origStatus: 'Verified',
             origClaimant: 'Not available',
             origDate: 'Not available',
+            createdBy: t.createdBy ? String(t.createdBy) : null,
             matchRef: 'REF' + normalizeRef(t.ref),
             matchAmount: t.amountLabel,
             matchStatus: 'Duplicate',
@@ -1040,7 +1063,7 @@
       var uniq = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
       var txnRes = await sb
         .from('transactions')
-        .select('id,ref_no,recipient_name,claimant_name,amount,txn_date,txn_time,status')
+        .select('id,ref_no,recipient_name,claimant_name,amount,txn_date,txn_time,status,created_by_user_id')
         .in('id', uniq);
       if (!txnRes.error) {
         (txnRes.data || []).forEach(function (t) { txnMap[t.id] = t; });
@@ -1083,6 +1106,7 @@
         origStatus: orig ? (orig.status === 'duplicate' ? 'Duplicate' : 'Verified') : 'Verified',
         origClaimant: orig && orig.claimant_name ? orig.claimant_name : 'Not available',
         origDate: orig ? fmtWhen(orig.txn_date, orig.txn_time) : 'Not available',
+        createdBy: dup && dup.created_by_user_id ? String(dup.created_by_user_id) : null,
         matchRef: 'REF' + normalizeRef((dup && dup.ref_no) || r.ref_no),
         matchAmount: dup ? formatAmount(dup.amount) : amountLabel,
         matchStatus: dup ? (dup.status === 'duplicate' ? 'Duplicate' : 'Verified') : 'Duplicate',
@@ -1111,8 +1135,10 @@
       .from('notifications')
       .select('id,user_id,category,title,body,ref_no,transaction_id,severity,is_read,created_at')
       .order('created_at', { ascending: false })
-      .limit(options.limit || 80)
-      .eq('user_id', user.id);
+      .limit(options.limit || 80);
+    var requestedUserId = isAdmin(user) && Object.prototype.hasOwnProperty.call(options, 'userId')
+      ? options.userId : user.id;
+    if (requestedUserId !== 'all') q = q.eq('user_id', requestedUserId);
 
     var res = await q;
     if (res.error) throw res.error;
@@ -1227,20 +1253,50 @@
   }
 
   async function getDashboardSummary() {
-    var userStats = await getUserStats();
-    var txnStats = await getTransactionStats({ all: true }); // admin overview: all users
-    var logs = await listSystemLogs();
-    var topUsers = await getTopUsers(5);
+    if (!isAdmin()) throw new Error('Admin access required.');
+    var sb = requireClient();
+    // The summary views aggregate all rows inside Postgres. This avoids a
+    // misleading zero dashboard when table RLS hides rows from the browser.
+    var results = await Promise.all([
+      sb.rpc('app_current_user_id'),
+      sb.rpc('app_current_user_role'),
+      sb.from('v_admin_account_stats').select('*').maybeSingle(),
+      sb.from('v_transaction_stats').select('*').maybeSingle(),
+      sb.from('v_daily_transaction_trends').select('txn_date,total_count').order('txn_date', { ascending: false }).limit(7),
+      listSystemLogs(),
+      getTopUsers(5)
+    ]);
+    if (results[0].error) throw results[0].error;
+    if (results[1].error) throw results[1].error;
+    var session = getSession();
+    if (!session || String(results[0].data) !== String(session.id) ||
+        (results[1].data !== 'admin' && results[1].data !== 'super_admin')) {
+      throw new Error('Your admin session is no longer valid. Please sign in again.');
+    }
+    if (results[2].error) throw results[2].error;
+    if (results[3].error) throw results[3].error;
+    if (results[4].error) throw results[4].error;
+    var accountStats = results[2].data || {};
+    var transactionStats = results[3].data || {};
+    var trendRows = results[4].data || [];
+    var trendMap = {};
+    trendRows.forEach(function (row) { trendMap[row.txn_date] = Number(row.total_count) || 0; });
+    var trend = Array.from({ length: 7 }, function (_, index) {
+      var date = new Date();
+      date.setDate(date.getDate() - 6 + index);
+      var key = manilaDateKey(date);
+      return { txnDate: key, count: trendMap[key] || 0 };
+    });
     return {
-      totalAdmins: userStats.totalAdmins,
-      totalStaff: userStats.totalStaff,
-      totalTransactions: txnStats.total,
-      duplicateBlocked: txnStats.duplicate,
-      verifiedTransactions: txnStats.verified,
-      transactions: txnStats.list,
-      recentLogs: logs.slice(0, 5),
-      topUsers: topUsers,
-      cashOutLabel: txnStats.cashOutLabel
+      totalAdmins: Number(accountStats.total_admins) || 0,
+      totalStaff: Number(accountStats.total_staff) || 0,
+      totalTransactions: Number(transactionStats.total_transactions) || 0,
+      duplicateBlocked: Number(transactionStats.duplicate_blocked) || 0,
+      verifiedTransactions: Number(transactionStats.verified_count) || 0,
+      transactions: trend,
+      recentLogs: results[5].slice(0, 5),
+      topUsers: results[6],
+      cashOutLabel: formatAmount(transactionStats.total_cash_out)
     };
   }
 
@@ -1272,6 +1328,8 @@
     setUserVerification: setUserVerification,
     registerSignup: registerSignup,
     listTransactions: listTransactions,
+    updateTransactionClaimant: updateTransactionClaimant,
+    softDeleteTransaction: softDeleteTransaction,
     getTransactionStats: getTransactionStats,
     findTransactionByRef: findTransactionByRef,
     addTransaction: addTransaction,

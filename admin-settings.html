@@ -266,7 +266,7 @@
   .admin-profile .page-banner h1 { font-size: clamp(23px, 2.4vw, 32px); font-weight: 800; line-height: 1.2; letter-spacing: -.035em; }
   .admin-profile .page-banner p:last-child { margin-top: 10px; font-size: 13px; line-height: 1.6; color: #e0eaff; }
   .admin-profile .hero, .admin-profile .panel { min-width: 0; margin: 0; padding: 26px; border: 1px solid #fff; border-radius: 24px; background: linear-gradient(135deg, #ffffffeb, #edf3ffb8); box-shadow: 0 12px 34px #284a9510; }
-  .admin-profile .hero { grid-column: 1; grid-row: 2 / 4; display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: center; }
+  .admin-profile .hero { grid-column: 1; grid-row: 2 / 4; width: 100%; height: auto; min-height: 22rem; display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: center; }
   .admin-profile .hero-avatar { width: 100px; height: 100px; border-radius: 30px; margin-bottom: 8px; box-shadow: 0 12px 28px #2455df30; }
   .admin-profile .hero-avatar svg { width: 58px; height: 58px; }
   .admin-profile .hero h2 { font-size: 23px; color: #18315a; line-height: 1.35; }
@@ -286,11 +286,13 @@
   .admin-profile .toggle-row { padding: 16px 0; }
   @media (max-width: 760px) {
     .admin-profile { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-    .admin-profile .hero, .admin-profile #account, .admin-profile #password { grid-column: 1; grid-row: auto; }
+    .admin-profile .hero { grid-column: 1; grid-row: auto; width: 100%; height: auto; min-height: 10.5rem; }
+    .admin-profile #account, .admin-profile #password { grid-column: 1; grid-row: auto; }
     .admin-profile .hero, .admin-profile .panel, .admin-profile .page-banner { padding: 20px; border-radius: 20px; }
     .admin-profile .hero-avatar { width: 72px; height: 72px; border-radius: 22px; }
   }
   @media (max-width: 420px) {
+    .admin-profile .hero { width: 100%; min-height: 10.5rem; }
     .admin-profile #profileForm { grid-template-columns: minmax(0, 1fr); }
     .admin-profile .actions .btn { flex: 1; }
   }

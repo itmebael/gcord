@@ -24,6 +24,12 @@ function renderStaffOverview(transactions) {
     column.title = day.label + ': ' + day.verified + ' verified, ' + day.duplicate + ' duplicate';
     var pair = document.createElement('div');
     pair.className = 'staff-bar-pair';
+    var dayCount = day.verified + day.duplicate;
+    var countLabel = document.createElement('span');
+    countLabel.className = 'staff-day-count';
+    countLabel.textContent = String(dayCount);
+    countLabel.setAttribute('aria-hidden', 'true');
+    pair.appendChild(countLabel);
     ['verified', 'duplicate'].forEach(function (status) {
       var bar = document.createElement('i');
       bar.className = status;

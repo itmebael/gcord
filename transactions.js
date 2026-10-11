@@ -206,9 +206,9 @@
     return parsed;
   }
 
-  async function getAll() {
+  async function getAll(options) {
     if (!global.GcordAPI) throw new Error('Supabase API not loaded');
-    return global.GcordAPI.listTransactions();
+    return global.GcordAPI.listTransactions(options || {});
   }
 
   async function addTransaction(payload) {

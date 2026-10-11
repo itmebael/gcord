@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
+  #duplicateUserFilterWrap[hidden] { display: none !important; }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
     --sidebar: #0052CC;
@@ -87,6 +88,7 @@
     min-height: calc(100vh - 10px);
     padding: 28px 22px;
   }
+  .staff-page-topbar[data-hide-profile-toggle="true"] .account-toggle[aria-controls="account-profile"] { display: none !important; }
   .eyebrow {
     color: #000000;
     font-size: 19px;
@@ -417,25 +419,19 @@
 <div class="app">
   <div id="sidebar-root"></div>
 
-  <main class="main"><header class="staff-page-topbar"><span>Staff workspace</span><nav aria-label="Account shortcuts"><a href="notification.html" aria-label="Notifications"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></a><a href="profile.html" aria-label="Your profile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-8 14-8 14 0"/></svg></a></nav></header>
+  <main class="main"><header class="staff-page-topbar" data-hide-profile-toggle="true"><span>Staff workspace</span><nav aria-label="Account shortcuts"><a href="notification.html" aria-label="Notifications"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></a><a href="profile.html" aria-label="Your profile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-8 14-8 14 0"/></svg></a></nav></header>
     <div class="page">
-      <header class="staff-page-banner"><p class="staff-page-kicker">YOUR WORKSPACE</p><h1>Duplicate Management</h1><p>Review flagged receipts and their matching transactions.</p></header>
+      <header class="staff-page-banner"><p class="staff-page-kicker" id="duplicateWorkspaceLabel">YOUR WORKSPACE</p><h1>Duplicate Management</h1><p id="duplicatePageDescription">Review flagged receipts and their matching transactions.</p></header>
       <section class="duplicate-shell">
         <div class="content">
-          <article class="alert-card">
-            <svg class="alert-icon" viewBox="0 0 40 40" aria-hidden="true">
-              <path d="M20 3 38 36H2L20 3z" fill="#D64545"/>
-              <path d="M20 13v12" stroke="white" stroke-width="4" stroke-linecap="round"/>
-              <circle cx="20" cy="30" r="2.5" fill="white"/>
-            </svg>
-            <div>
-              <strong>Duplicate Alerts</strong>
-              <p>Transaction flagged as duplicates.</p>
-            </div>
-          </article>
-
           <section class="list-card" aria-labelledby="duplicateTitle">
             <h1 id="duplicateTitle">Duplicate Transactions</h1>
+            <label id="duplicateUserFilterWrap" for="duplicateUserFilter" hidden style="display:grid;gap:6px;margin:12px 0;color:#334155;font-size:12px;font-weight:800;">
+              Filter by user
+              <select id="duplicateUserFilter" style="width:min(100%,360px);min-height:42px;padding:0 12px;border:1px solid #bbccee;border-radius:11px;background:#fff;color:#152b53;font:inherit;font-size:14px;">
+                <option value="all">All users</option>
+              </select>
+            </label>
             <div class="duplicate-list" id="duplicateList">
               <p style="color:#64748B;font-weight:600;padding:8px 4px;">Loading duplicates…</p>
             </div>
@@ -482,9 +478,15 @@
 <script src="supabase-loader.js"></script>
 <script src="supabase-config.js"></script>
 <script src="supabase-api.js"></script>
+<script src="admin-sidebar.js"></script>
 <script src="sidebar.js"></script>
 <script>
-  if (!GcordAPI.requireAuth()) { /* redirecting */ }
+  const duplicateUser = GcordAPI.requireAuth();
+  if (!duplicateUser) throw new Error('Auth required');
+  if (GcordAPI.isAdmin(duplicateUser)) {
+    document.getElementById('duplicateWorkspaceLabel').textContent = 'ADMIN WORKSPACE';
+    document.getElementById('duplicatePageDescription').textContent = 'Review duplicate receipts recorded across all users.';
+  }
 
   const duplicateList = document.getElementById('duplicateList');
   const duplicateDetailModal = document.getElementById('duplicateDetailModal');
@@ -498,6 +500,23 @@
   const detailMatchStatus = document.getElementById('detailMatchStatus');
   const detailMatchDate = document.getElementById('detailMatchDate');
   const detailSummary = document.getElementById('duplicateDetailSummary');
+  const duplicateUserFilter = document.getElementById('duplicateUserFilter');
+  const duplicateUserFilterWrap = document.getElementById('duplicateUserFilterWrap');
+  const isAdminUser = GcordAPI.isAdmin(duplicateUser);
+  var duplicateRows = [];
+  if (isAdminUser) {
+    duplicateUserFilterWrap.hidden = false;
+    GcordAPI.listUsers().then(function (users) {
+      users.forEach(function (user) {
+        var option = document.createElement('option');
+        option.value = String(user.id);
+        var name = user.full_name || [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || ('User #' + user.id);
+        var role = user.role === 'super_admin' ? 'Super Admin' : (user.role === 'admin' ? 'Admin' : 'Staff');
+        option.textContent = name + ' (' + role + ')';
+        duplicateUserFilter.appendChild(option);
+      });
+    }).catch(function () { /* Keep the all users option available. */ });
+  }
 
   const RECEIPT_ICON =
     '<svg class="receipt-icon" viewBox="0 0 32 32" aria-hidden="true">' +
@@ -547,6 +566,21 @@
   }
 
   function renderDuplicates(rows) {
+    duplicateRows = rows || [];
+    var selectedUser = isAdminUser && duplicateUserFilter ? duplicateUserFilter.value : 'all';
+    rows = selectedUser === 'all' ? duplicateRows : duplicateRows.filter(function (row) {
+      return String(row.createdBy || '') === String(selectedUser);
+    });
+    // Older databases may already contain several blocked rows per user/ref.
+    // Keep their audit records intact, but show one alert card per user/ref.
+    var seenRefs = Object.create(null);
+    rows = rows.filter(function (row) {
+      var ref = String(row.ref || row.origRef || '').replace(/\D/g, '');
+      var key = String(row.createdBy || '') + ':' + ref;
+      if (!ref || seenRefs[key]) return false;
+      seenRefs[key] = true;
+      return true;
+    });
     function escapeAttribute(value) {
       return String(value || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
@@ -565,6 +599,7 @@
           ' data-duplicate-status="' + d.origStatus + '"' +
           ' data-matched-ref="' + d.matchRef + '"' +
           ' data-matched-date="' + d.matchDate + '"' +
+          ' data-user-id="' + escapeAttribute(d.createdBy) + '"' +
           ' data-matched-amount="' + d.matchAmount + '"' +
           ' data-matched-status="' + d.matchStatus + '">' +
           RECEIPT_ICON +
@@ -584,6 +619,8 @@
         (err.message || err) + '</p>';
     }
   }
+
+  duplicateUserFilter.addEventListener('change', function () { renderDuplicates(duplicateRows); });
 
   duplicateDetailClose.addEventListener('click', closeDuplicateDetail);
   duplicateDetailModal.addEventListener('click', function (event) {

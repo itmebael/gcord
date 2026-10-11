@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
+  #notificationUserFilterWrap[hidden] { display: none !important; }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
     --sidebar: #0052CC;
@@ -123,7 +124,7 @@
   }
   .tabs {
     display: grid;
-    grid-template-columns: 1fr 1.45fr 1fr 1fr;
+    grid-template-columns: 1fr 1.45fr 1fr;
     background: white;
     border-radius: 8px;
     overflow: hidden;
@@ -276,7 +277,7 @@
     overflow: visible;
     margin-bottom: 24px;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .tab { border-radius: 12px; background: transparent; font: inherit; font-size: 16px; font-weight: 500; color: #05070d; min-height: 52px; }
   .tab.active { background: linear-gradient(135deg, var(--tab), #00368C); color: white; }
@@ -342,11 +343,16 @@
       <header class="staff-page-banner"><p class="staff-page-kicker">YOUR WORKSPACE</p><h1>Notifications</h1><p>Stay up to date with your transactions, alerts, and account activity.</p></header>
       <section class="notification-shell">
         <div class="content">
+          <label id="notificationUserFilterWrap" for="notificationUserFilter" hidden style="display:grid;gap:6px;margin:0 0 14px;color:#334155;font-size:12px;font-weight:800;">
+            Filter by user
+            <select id="notificationUserFilter" style="width:min(100%,360px);min-height:42px;padding:0 12px;border:1px solid #bbccee;border-radius:11px;background:#fff;color:#152b53;font:inherit;font-size:14px;">
+              <option value="all">All users</option>
+            </select>
+          </label>
           <div class="tabs" role="tablist" aria-label="Notification categories">
             <button class="tab active" type="button" role="tab" aria-selected="true" data-filter="all">All</button>
             <button class="tab" type="button" role="tab" aria-selected="false" data-filter="transactions">Transactions</button>
             <button class="tab" type="button" role="tab" aria-selected="false" data-filter="alerts">Alerts</button>
-            <button class="tab" type="button" role="tab" aria-selected="false" data-filter="system">System</button>
           </div>
 
           <div id="notificationGroups">
@@ -361,10 +367,28 @@
 <script src="supabase-loader.js"></script>
 <script src="supabase-config.js"></script>
 <script src="supabase-api.js"></script>
+<script src="admin-sidebar.js"></script>
 <script src="sidebar.js"></script>
 <script>
 (function () {
-  if (!GcordAPI.requireAuth()) return;
+  var notificationUser = GcordAPI.requireAuth();
+  if (!notificationUser) return;
+  var isAdminUser = GcordAPI.isAdmin(notificationUser);
+  var userFilterWrap = document.getElementById('notificationUserFilterWrap');
+  var userFilter = document.getElementById('notificationUserFilter');
+  if (isAdminUser) {
+    userFilterWrap.hidden = false;
+    GcordAPI.listUsers().then(function (users) {
+      users.forEach(function (user) {
+        var option = document.createElement('option');
+        option.value = String(user.id);
+        var name = user.full_name || [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || ('User #' + user.id);
+        var role = user.role === 'super_admin' ? 'Super Admin' : (user.role === 'admin' ? 'Admin' : 'Staff');
+        option.textContent = name + ' (' + role + ')';
+        userFilter.appendChild(option);
+      });
+    }).catch(function () { /* Keep the all users option available. */ });
+  }
 
   var tabs = document.querySelectorAll('.tab');
   var root = document.getElementById('notificationGroups');
@@ -421,9 +445,11 @@
   }
 
   function render(items) {
-    allItems = items || [];
+    // System-category entries are intentionally hidden with the removed tab.
+    allItems = (items || []).filter(function (item) { return item.category !== 'system'; });
     if (!allItems.length) {
-      root.innerHTML = '<p style="color:#64748B;font-weight:600;padding:12px 8px;">No notifications for your account yet.</p>';
+      root.innerHTML = '<p style="color:#64748B;font-weight:600;padding:12px 8px;">' +
+        (isAdminUser ? 'No notifications found for this user filter.' : 'No notifications for your account yet.') + '</p>';
       return;
     }
     var today = allItems.filter(function (n) { return n.dayKey === 'today'; });
@@ -462,12 +488,17 @@
     });
   });
 
-  GcordAPI.listNotifications()
-    .then(render)
-    .catch(function (err) {
+  function loadNotifications() {
+    root.innerHTML = '<p style="color:#64748B;font-weight:600;padding:12px 8px;">Loading notifications…</p>';
+    GcordAPI.listNotifications({ userId: isAdminUser ? userFilter.value : undefined })
+      .then(render)
+      .catch(function (err) {
       root.innerHTML = '<p style="color:#DC2626;font-weight:700;padding:12px 8px;">Failed to load notifications: ' +
         (err.message || err) + '</p>';
-    });
+      });
+  }
+  userFilter.addEventListener('change', loadNotifications);
+  loadNotifications();
 })();
 </script>
 <script src="staff-account-menu.js"></script>

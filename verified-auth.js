@@ -46,11 +46,18 @@
   async function signup(payload){
     checkPassword(payload.password);
     var names = [payload.first_name, payload.middle_name, payload.last_name, payload.extension_name].map(function(value){return String(value || '').trim();});
-    if (!names[0] || !names[2]) throw new Error('First name and last name are required.');
+    if (!names[0] || !names[1] || !names[2]) throw new Error('First name, middle name, and last name are required.');
     if (names.some(function(name){return Array.from(name).length > 80;}) || Array.from(names.filter(Boolean).join(' ')).length > 160) throw new Error('Each name must be at most 80 characters and the combined name at most 160 characters.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.birthday || '') || isNaN(Date.parse(payload.birthday)) || payload.birthday > new Date().toISOString().slice(0, 10)) throw new Error('Enter a valid date of birth that is not in the future.');
+    if (['Female','Male'].indexOf(payload.sex) < 0) throw new Error('Select a valid sex.');
+    if (['Single','Married','Widowed','Separated','Divorced'].indexOf(payload.civil_status) < 0) throw new Error('Select a valid civil status.');
+    var address = payload.address || {};
+    if (!address.region || !address.region.code || !address.city || !address.city.code || !address.barangay || !address.barangay.code ||
+        (!!address.province !== !!(address.province && address.province.code))) throw new Error('Select a complete region, province (when applicable), city/municipality, and barangay.');
+    if (Array.from(String(address.street || '')).length > 160) throw new Error('Street, sitio, or purok must be at most 160 characters.');
     try {
       await verifyEmail(payload.email.trim(), true);
-      return await rpc('app_complete_verified_signup',{p_details:{first_name:payload.first_name,last_name:payload.last_name,middle_name:payload.middle_name||null,extension_name:payload.extension_name||null,phone:payload.phone||null},p_password:payload.password});
+      return await rpc('app_complete_verified_signup',{p_details:{first_name:payload.first_name,last_name:payload.last_name,middle_name:payload.middle_name||null,extension_name:payload.extension_name||null,birthday:payload.birthday,sex:payload.sex,civil_status:payload.civil_status,address:address,phone:payload.phone||null},p_password:payload.password});
     } finally {await client().auth.signOut({scope:'local'});}
   }
   function reset(){

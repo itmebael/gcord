@@ -10,7 +10,17 @@ DECLARE v_uid bigint := public.app_current_user_id();
 BEGIN
   IF v_uid IS NULL THEN RAISE EXCEPTION 'Please sign in again.'; END IF;
   IF v_ref = '' THEN RAISE EXCEPTION 'Reference number is required.'; END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended(v_ref, 0));
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_ref || ':' || v_uid::text, 0));
+  -- Keep one blocked-scan row per user and reference. Each user can have their
+  -- own audited attempt; repeat scans by that same user do not add more rows.
+  SELECT id INTO v_id FROM public.transactions
+  WHERE regexp_replace(ref_no, '[^0-9]', '', 'g') = v_ref
+    AND status = 'duplicate' AND created_by_user_id = v_uid
+  ORDER BY id LIMIT 1 FOR UPDATE;
+  -- A negative ID tells the browser this was an existing record (without
+  -- changing the RPC return type or writing another transaction).
+  IF FOUND THEN RETURN -v_id; END IF;
+
   SELECT * INTO v_original FROM public.transactions
   WHERE regexp_replace(ref_no, '[^0-9]', '', 'g') = v_ref AND status = 'verified'
   ORDER BY id LIMIT 1 FOR SHARE;

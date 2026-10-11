@@ -25,7 +25,18 @@
     var profile = create('Your profile',person,'account-profile');
     profile.innerHTML = '<div class="account-identity"><span class="account-avatar" aria-hidden="true"></span><div><span class="account-eyebrow">MY ACCOUNT</span><p class="account-name"></p><span class="account-role">Staff workspace</span></div></div><a class="account-menu-link" href="profile.html"><span class="account-menu-icon" aria-hidden="true">'+ '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'+person+'</svg></span><span><strong>Profile Management</strong><small>Personal details &amp; security</small></span><span aria-hidden="true">›</span></a>';
     var user = window.GcordAPI && GcordAPI.getCurrentUser();
+    var isAdmin = !!(user && GcordAPI.isAdmin(user));
+    var workspaceLabel = isAdmin ? 'Admin workspace' : 'Staff workspace';
+    var workspaceHeading = header.querySelector(':scope > span');
+    if (workspaceHeading) workspaceHeading.textContent = workspaceLabel;
+    if (isAdmin) {
+      document.querySelectorAll('.staff-page-kicker, .staff-eyebrow').forEach(function (label) {
+        if (/your workspace/i.test(label.textContent)) label.textContent = 'ADMIN WORKSPACE';
+      });
+    }
     profile.querySelector('p').textContent = user ? user.full_name || user.username || 'Staff' : 'Staff';
+    profile.querySelector('.account-role').textContent = workspaceLabel;
+    profile.querySelector('.account-menu-link').href = isAdmin ? 'admin-settings.html' : 'profile.html';
     profile.querySelector('.account-avatar').textContent = profile.querySelector('.account-name').textContent.trim().split(/\s+/).slice(0,2).map(function(part){return part[0];}).join('').toUpperCase();
     var request = 0;
     async function load() {

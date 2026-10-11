@@ -6,25 +6,52 @@
     admin: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 5-3 8-7 9-4-1-7-4-7-9V7l7-4z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16c1.2-1.4 2.3-2 3.5-2s2.3.6 3.5 2"/></svg>',
     logs: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M8 4h8l1 3h3v14H4V7h3l1-3z"/><path d="M8 12h8M8 16h8"/></svg>',
     reports: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15v4M12 11v8M16 7v12"/></svg>',
+    transactions: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M17 7H5m0 0 4-4M5 7l4 4M7 17h12m0 0-4-4m4 4-4 4"/></svg>',
+    scan: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/><path d="M8 12h8"/></svg>',
+    duplicate: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 9v5M12 17h.01"/></svg>',
+    notification: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+    profile: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>',
     logout: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>'
   };
 
-  var MENU = [
-    { page: 'admin-dashboard', href: 'admin-dashboard.html', label: 'Dashboard', icon: ICON.dashboard },
-    { page: 'admin-management', href: 'admin-management.html', label: 'Admin Management', icon: ICON.admin },
-    { page: 'admin-reports', href: 'admin-reports.html', label: 'Analytics &amp; Reports', icon: ICON.reports },
-    { page: 'system-logs', href: 'system-logs.html', label: 'System Logs', icon: ICON.logs }
+  var GROUPS = [
+    {
+      label: 'User Workspace',
+      links: [
+        { page: 'admin-dashboard', href: 'admin-dashboard.html', label: 'Dashboard', icon: ICON.dashboard },
+        { page: 'transactions', href: 'dashboard.html#transactions', label: 'My Transactions', icon: ICON.transactions },
+        { page: 'notification', href: 'notification.html', label: 'Notifications', icon: ICON.notification },
+        { page: 'duplicate', href: 'duplicate.html', label: 'Duplicate Management', icon: ICON.duplicate },
+        { page: 'scan', href: 'scan.html', label: 'Scan &amp; Records', icon: ICON.scan },
+        { page: 'admin-reports', href: 'admin-reports.html', label: 'Analytics &amp; Reports', icon: ICON.reports },
+      ]
+    },
+    {
+      label: 'Administration',
+      links: [
+        { page: 'admin-settings', href: 'admin-settings.html', label: 'Profile Management', icon: ICON.profile },
+        { page: 'admin-management', href: 'admin-management.html', label: 'Admin Management', icon: ICON.admin },
+        { page: 'system-logs', href: 'system-logs.html', label: 'System Logs', icon: ICON.logs }
+      ]
+    }
   ];
 
   function currentPage() {
+    if (location.hash === '#transactions') return 'transactions';
     return (location.pathname.split('/').pop() || 'admin-dashboard.html').replace('.html', '');
   }
 
   function buildSidebar() {
     var active = currentPage();
-    var links = MENU.map(function (it) {
-      var cls = it.page === active ? ' class="active"' : '';
-      return '<a href="' + it.href + '" data-page="' + it.page + '"' + cls + '>' + it.icon + it.label + '</a>';
+    var links = GROUPS.reduce(function (all, group) {
+      return all.concat(group.links);
+    }, []).sort(function (a, b) {
+      if (a.page === 'admin-dashboard') return -1;
+      if (b.page === 'admin-dashboard') return 1;
+      return a.label.replace(/&amp;/g, '&').localeCompare(b.label.replace(/&amp;/g, '&'));
+    }).map(function (it) {
+      var cls = it.page === active ? ' class="active" aria-current="page"' : '';
+      return '<a href="' + it.href + '" data-page="' + it.page + '"' + cls + '>' + it.icon + '<span>' + it.label + '</span></a>';
     }).join('');
 
     return '' +
@@ -33,7 +60,6 @@
           '<div class="brand-mark">' + ICON.brand + '</div>' +
           '<div class="brand-text"><strong>G-Cash</strong><span>Cash Out System</span></div>' +
         '</div>' +
-        '<div class="menu-title">Main Menu</div>' +
         '<nav class="menu" aria-label="Admin main menu">' +
           links +
           '<a href="login.html" class="logout-link">' + ICON.logout + 'Log Out</a>' +
@@ -42,5 +68,8 @@
   }
 
   var root = document.getElementById('sidebar-root');
-  if (root) root.outerHTML = buildSidebar();
+  var user = window.GcordAPI && typeof GcordAPI.getCurrentUser === 'function'
+    ? GcordAPI.getCurrentUser()
+    : null;
+  if (root && window.GcordAPI && GcordAPI.isAdmin(user)) root.outerHTML = buildSidebar();
 })();

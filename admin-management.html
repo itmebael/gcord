@@ -94,11 +94,6 @@
   .menu svg { flex: 0 0 auto; }
   .main { min-width: 0; padding: 22px clamp(20px, 3vw, 42px) 34px; }
   .page { max-width: 1440px; margin: 0 auto; }
-  .toolbar {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 14px;
-  }
   .add-user {
     display: inline-flex;
     align-items: center;
@@ -420,10 +415,30 @@
   .form-grid.two { grid-template-columns: 1fr 1fr; gap: 12px; }
   .field { display: grid; gap: 6px; }
   .field label { font-size: 12px; font-weight: 700; color: #475569; }
+  .required-mark { color: #DC2626; }
   .field input, .field select {
-    height: 44px; border: 1px solid rgba(10,37,64,.14); border-radius: 12px;
+    box-sizing: border-box; width: 100%; min-width: 0; height: 44px; border: 1px solid rgba(10,37,64,.14); border-radius: 12px;
     padding: 0 14px; font: inherit; font-size: 14px; outline: 0; background: #fff;
   }
+  .field small { color: #64748B; font-size: 11px; }
+  .location-status { margin: 0; color: #64748B; font-size: 12px; }
+  .password-field { position: relative; }
+  .password-field > input { padding-right: 48px !important; }
+  .password-toggle { position: absolute; right: 7px; top: 5px; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #64748B; cursor: pointer; }
+  .password-toggle:hover { background: #F1F5F9; color: #1D5BD6; }
+  .password-toggle svg { width: 18px; height: 18px; }
+  .password-meter { height: 7px; margin-top: 9px; overflow: hidden; border-radius: 99px; background: #E5E7EB; }
+  .password-meter-fill { display: block; width: 0; height: 100%; border-radius: inherit; background: #DC2626; transition: width .2s, background .2s; }
+  .password-strength { display: flex; justify-content: flex-end; margin-top: 4px; color: #64748B; font-size: 11px; font-weight: 700; }
+  .password-strength[data-strength="weak"] { color: #B91C1C; }
+  .password-strength[data-strength="fair"] { color: #B45309; }
+  .password-strength[data-strength="strong"] { color: #15803D; }
+  .password-rules { display: grid; gap: 5px; margin: 9px 0 2px; padding: 10px 12px; border-radius: 10px; background: #F8FAFC; list-style: none; }
+  .password-rules-title { margin-bottom: 2px; color: #475569; font-size: 12px; font-weight: 700; }
+  .password-rules li { color: #64748B; font-size: 12px; }
+  .password-rules li::before { content: '×'; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 7px; border: 1px solid #94A3B8; border-radius: 50%; font-weight: 700; }
+  .password-rules li.met { color: #15803D; }
+  .password-rules li.met::before { content: '✓'; border-color: #16A34A; }
   .field.invalid input, .field.invalid select { border-color: #DC2626; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
   .btn {
@@ -459,7 +474,6 @@
   }
   .page { max-width: 1440px; }
   .admin-topbar { min-height: 74px; margin-bottom: 22px; border-radius: 20px; }
-  .toolbar { justify-content: flex-end; margin-bottom: 14px; }
   .add-user {
     min-height: 44px;
     border: 1px solid rgba(255,255,255,0.85);
@@ -472,6 +486,7 @@
   .page-banner {
     position: relative;
     overflow: hidden;
+    min-height: 136px;
     padding: 24px;
     margin-bottom: 22px;
     border-radius: 22px;
@@ -480,9 +495,10 @@
     background: linear-gradient(115deg, rgba(40,91,233,0.93), rgba(25,60,178,0.9));
     box-shadow: 0 18px 40px -20px rgba(32,77,192,0.5);
   }
+  .page-banner .add-user { position: absolute; top: 18px; right: 18px; z-index: 2; }
   .page-banner::before { content: 'ACCOUNT OPERATIONS'; display: block; margin-bottom: 8px; color: #DCE8FF; font-size: 10px; font-weight: 800; letter-spacing: .13em; }
   .page-banner::after { content: ''; position: absolute; width: 220px; height: 220px; right: 8%; top: -112px; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; box-shadow: 0 0 0 24px rgba(255,255,255,.05), 0 0 0 48px rgba(255,255,255,.035); pointer-events: none; }
-  .page-banner h1 { position: relative; z-index: 1; color: white; font-size: clamp(22px, 2.3vw, 32px); letter-spacing: -.035em; }
+  .page-banner h1 { position: absolute; left: 24px; bottom: 24px; z-index: 1; color: white; font-size: clamp(22px, 2.3vw, 32px); letter-spacing: -.035em; }
   .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 22px; }
   .stat-card { min-height: 154px; padding: 20px; border-radius: 22px; background: rgba(233,247,255,.82); border-color: rgba(255,255,255,.93); box-shadow: 0 14px 32px -24px rgba(49,94,141,.38), inset 0 1px 0 rgba(255,255,255,.68); }
   .stat-label { color: #56718B; font-size: 11px; letter-spacing: .045em; }
@@ -508,15 +524,12 @@
     <div id="admin-topbar-root"></div>
 
     <div class="page">
-      <div class="toolbar">
+      <div class="page-banner">
+        <h1>Admin Management</h1>
         <button class="add-user" id="addUserBtn" type="button">
           <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
           Add user
         </button>
-      </div>
-
-      <div class="page-banner">
-        <h1>Admin Management</h1>
       </div>
 
       <section class="stats" aria-label="Account statistics">
@@ -606,20 +619,21 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="addUserTitle">
     <h2 id="addUserTitle">Create Account</h2>
     <p class="sub">New account will be saved to Supabase.</p>
+    <p class="sub required-note"><span class="required-mark" aria-hidden="true">*</span> Required field</p>
     <form id="addUserForm" class="form-grid" novalidate>
       <div class="form-grid two">
         <div class="field">
-          <label for="lastName">Last Name</label>
+          <label for="lastName">Last Name <span class="required-mark" aria-label="required">*</span></label>
           <input id="lastName" name="last_name" class="name-input" autocomplete="family-name" required />
         </div>
         <div class="field">
-          <label for="middleName">Middle Name</label>
+          <label for="middleName">Middle Name <span class="required-mark" aria-label="required">*</span></label>
           <input id="middleName" name="middle_name" class="name-input" autocomplete="additional-name" required />
         </div>
       </div>
       <div class="form-grid two">
         <div class="field">
-          <label for="firstName">First Name</label>
+          <label for="firstName">First Name <span class="required-mark" aria-label="required">*</span></label>
           <input id="firstName" name="first_name" class="name-input" autocomplete="given-name" required />
         </div>
         <div class="field">
@@ -628,7 +642,53 @@
         </div>
       </div>
       <div class="field">
-        <label for="email">Email Address</label>
+        <label for="birthday">Date of Birth <span class="required-mark" aria-label="required">*</span></label>
+        <input id="birthday" name="birthday" type="date" autocomplete="bday" required />
+      </div>
+      <div class="form-grid two">
+        <div class="field">
+          <label for="sex">Sex <span class="required-mark" aria-label="required">*</span></label>
+          <select id="sex" name="sex" required>
+            <option value="" selected disabled>Select sex</option>
+            <option value="Female">Female</option>
+            <option value="Male">Male</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="civilStatus">Civil Status <span class="required-mark" aria-label="required">*</span></label>
+          <select id="civilStatus" name="civil_status" required>
+            <option value="" selected disabled>Select civil status</option>
+            <option value="Single">Single</option>
+            <option value="Married">Married</option>
+            <option value="Widowed">Widowed</option>
+            <option value="Separated">Separated</option>
+            <option value="Divorced">Divorced</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="adminRegion">Region <span class="required-mark" aria-label="required">*</span></label>
+        <select id="adminRegion" name="address_region" required><option value="">Loading regions…</option></select>
+      </div>
+      <div class="field">
+        <label for="adminProvince">Province <span class="required-mark" aria-label="required">*</span></label>
+        <select id="adminProvince" name="address_province" required disabled><option value="">Select a region first</option></select>
+      </div>
+      <div class="field">
+        <label for="adminCity">City / Municipality <span class="required-mark" aria-label="required">*</span></label>
+        <select id="adminCity" name="address_city" required disabled><option value="">Select a province first</option></select>
+      </div>
+      <div class="field">
+        <label for="adminBarangay">Barangay <span class="required-mark" aria-label="required">*</span></label>
+        <select id="adminBarangay" name="address_barangay" required disabled><option value="">Select a city / municipality first</option></select>
+      </div>
+      <div class="field">
+        <label for="addressStreet">Street / Sitio / Purok <span>(optional)</span></label>
+        <input id="addressStreet" name="address_street" class="name-input" maxlength="160" autocomplete="street-address" placeholder="House no., street, sitio, or purok" />
+      </div>
+      <p id="adminLocationStatus" class="location-status" role="status" aria-live="polite" hidden></p>
+      <div class="field">
+        <label for="email">Email Address <span class="required-mark" aria-label="required">*</span></label>
         <input id="email" name="email" type="email" required />
       </div>
       <div class="field">
@@ -638,7 +698,7 @@
       </div>
       <div class="form-grid two">
         <div class="field">
-          <label for="role">Role</label>
+          <label for="role">Role <span class="required-mark" aria-label="required">*</span></label>
           <select id="role" name="role" required>
             <option value="staff">Staff</option>
             <option value="admin">Admin</option>
@@ -653,8 +713,21 @@
         </div>
       </div>
       <div class="field">
-        <label for="password">Temporary Password</label>
-        <input id="password" name="password" type="password" minlength="8" required placeholder="Min. 8 characters" />
+        <label for="password">Temporary Password <span class="required-mark" aria-label="required">*</span></label>
+        <div class="password-field">
+          <input id="password" name="password" type="password" minlength="8" required placeholder="Min. 8 characters" />
+          <button class="password-toggle" type="button" data-password-toggle="password" aria-label="Show password" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <div class="password-meter" role="progressbar" aria-label="Password strength" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="addPasswordMeter" class="password-meter-fill"></span></div>
+          <div id="addPasswordStrength" class="password-strength" aria-live="polite"></div>
+          <ul id="addPasswordRules" class="password-rules" aria-label="Password requirements">
+            <li class="password-rules-title">Password must contain:</li>
+            <li data-rule="length">At least 8 characters</li>
+            <li data-rule="upper">One uppercase letter (A–Z)</li>
+            <li data-rule="lower">One lowercase letter (a–z)</li>
+            <li data-rule="number">One number (0–9)</li>
+            <li data-rule="special">One special character</li>
+          </ul>
+        </div>
       </div>
       <div class="modal-actions">
         <button class="btn ghost" type="button" id="cancelAddUser">Cancel</button>
@@ -689,6 +762,7 @@
 <script src="admin-sidebar.js"></script>
 <script src="admin-topbar.js"></script>
 <script src="sidebar.js"></script>
+<script src="signup-location.js"></script>
 <script>
 (function () {
   if (!GcordAPI.requireAuth({ adminOnly: true })) return;
@@ -887,6 +961,16 @@
 
   function openModal() {
     form.reset();
+    document.getElementById('password').dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('adminRegion').value = '';
+    document.getElementById('adminProvince').replaceChildren(new Option('Select a region first', ''));
+    document.getElementById('adminProvince').disabled = true;
+    document.getElementById('adminProvince').required = true;
+    document.getElementById('adminCity').replaceChildren(new Option('Select a province first', ''));
+    document.getElementById('adminCity').disabled = true;
+    document.getElementById('adminBarangay').replaceChildren(new Option('Select a city / municipality first', ''));
+    document.getElementById('adminBarangay').disabled = true;
+    document.getElementById('adminLocationStatus').hidden = true;
     document.getElementById('status').value = 'active';
     document.getElementById('role').value = 'staff';
     document.getElementById('phone').value = '+63 ';
@@ -920,6 +1004,46 @@
     });
   });
 
+  function wirePasswordFeedback(inputId, rulesId, meterId, strengthId, minimumLength) {
+    var input = document.getElementById(inputId);
+    var rules = document.getElementById(rulesId);
+    var meter = document.getElementById(meterId);
+    var strength = document.getElementById(strengthId);
+    var progress = input.parentElement.querySelector('[role="progressbar"]');
+    input.addEventListener('input', function () {
+      var value = input.value;
+      var checks = {
+        length: Array.from(value).length >= minimumLength,
+        upper: /[A-Z]/.test(value),
+        lower: /[a-z]/.test(value),
+        number: /\d/.test(value),
+        special: /[^A-Za-z0-9\s]/.test(value)
+      };
+      var score = 0;
+      Object.keys(checks).forEach(function (key) {
+        var item = rules.querySelector('[data-rule="' + key + '"]');
+        item.classList.toggle('met', checks[key]);
+        if (checks[key]) score += 1;
+      });
+      meter.style.width = (score * 20) + '%';
+      meter.style.background = score <= 2 ? '#DC2626' : score <= 4 ? '#D97706' : '#16A34A';
+      progress.setAttribute('aria-valuenow', String(score));
+      var label = value ? (score <= 2 ? 'Weak' : score <= 4 ? 'Fair' : 'Strong') : '';
+      strength.textContent = label;
+      strength.dataset.strength = label.toLowerCase();
+    });
+  }
+  wirePasswordFeedback('password', 'addPasswordRules', 'addPasswordMeter', 'addPasswordStrength', 8);
+  document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var input = document.getElementById(button.dataset.passwordToggle);
+      input.type = input.type === 'password' ? 'text' : 'password';
+      var visible = input.type === 'text';
+      button.setAttribute('aria-pressed', String(visible));
+      button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    });
+  });
+
   document.getElementById('phone').addEventListener('input', function (e) {
     e.target.value = normalizeMobileInput(e.target.value);
   });
@@ -943,13 +1067,32 @@
       extension_name: toTitleCase(document.getElementById('suffix').value.trim()),
       email: document.getElementById('email').value.trim(),
       phone: phoneDigits ? '+63 ' + phoneDigits : '',
+      birthday: document.getElementById('birthday').value,
+      sex: document.getElementById('sex').value,
+      civil_status: document.getElementById('civilStatus').value,
+      address: window.GcordAdminLocation.getValues(),
       role: document.getElementById('role').value,
       status: document.getElementById('status').value,
       password: document.getElementById('password').value
     };
 
-    if (!payload.first_name || !payload.middle_name || !payload.last_name || !payload.email || payload.password.length < 8) {
+    var passwordStrong = payload.password.length >= 8 && /[A-Z]/.test(payload.password) && /[a-z]/.test(payload.password) && /\d/.test(payload.password) && /[^A-Za-z0-9\s]/.test(payload.password);
+    if (!passwordStrong) {
+      showToast('Password needs 8+ characters, uppercase, lowercase, a number, and a special character.', true);
+      return;
+    }
+    if (!payload.first_name || !payload.middle_name || !payload.last_name || !payload.email || !payload.birthday ||
+        !payload.sex || !payload.civil_status || !payload.address.region || !payload.address.city ||
+        !payload.address.barangay) {
       showToast('Please complete all required fields.', true);
+      return;
+    }
+    if (payload.address.region.code !== '1300000000' && !payload.address.province) {
+      showToast('Select a province for the selected region.', true);
+      return;
+    }
+    if (payload.birthday > new Date().toISOString().slice(0, 10)) {
+      showToast('Date of birth cannot be in the future.', true);
       return;
     }
     if (phoneDigits.length !== 10) {
