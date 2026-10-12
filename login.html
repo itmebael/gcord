@@ -1342,8 +1342,8 @@
       <input type="email" id="suEmail" name="email" autocomplete="email" required placeholder="you@email.com">
     </div>
     <div class="field">
-      <label for="suPhone">Mobile Number <span>(optional)</span></label>
-      <input type="tel" id="suPhone" name="phone" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="e.g. +63 9123456789">
+      <label for="suPhone">Mobile Number</label>
+      <input type="tel" id="suPhone" name="phone" inputmode="numeric" autocomplete="tel" pattern="[0-9]+" maxlength="20" placeholder="e.g. 09123456789" title="Enter your mobile number using digits only." required>
       <small>Include your country code, such as +63.</small>
     </div>
     <div class="field password-field">
@@ -1771,6 +1771,25 @@ function togglePwd() {
       }
     });
   });
+  const mobileInput = document.getElementById('suPhone');
+  function filterMobileNumber() {
+    const original = mobileInput.value;
+    const start = mobileInput.selectionStart;
+    const end = mobileInput.selectionEnd;
+    const digits = original.replace(/[^0-9]/g, '');
+    if (original === digits) return;
+    mobileInput.value = digits;
+    if (start !== null && end !== null) {
+      mobileInput.setSelectionRange(
+        original.slice(0, start).replace(/[^0-9]/g, '').length,
+        original.slice(0, end).replace(/[^0-9]/g, '').length
+      );
+    }
+  }
+  mobileInput.addEventListener('input', (event) => {
+    if (!event.isComposing) filterMobileNumber();
+  });
+  mobileInput.addEventListener('compositionend', filterMobileNumber);
   const mismatchMessage = document.getElementById('suPasswordMismatch');
   function updatePasswordFeedback() {
     const value = passwordInput.value;
@@ -1841,7 +1860,7 @@ function togglePwd() {
     const password = (document.getElementById('suPassword') && document.getElementById('suPassword').value) || '';
     const confirmPassword = (document.getElementById('suConfirmPassword') && document.getElementById('suConfirmPassword').value) || '';
     if (!firstName || !middleName || !lastName || !email || !password || !confirmPassword) { alert('Please fill in all required fields.'); return; }
-    const requiredSignupFields = ['suEmail', 'suBirthday', 'suSex', 'suCivilStatus', 'suRegion', 'suProvince', 'suCity', 'suBarangay'];
+    const requiredSignupFields = ['suEmail', 'suPhone', 'suBirthday', 'suSex', 'suCivilStatus', 'suRegion', 'suProvince', 'suCity', 'suBarangay'];
     for (const fieldId of requiredSignupFields) {
       const field = document.getElementById(fieldId);
       if (!field.reportValidity()) return;

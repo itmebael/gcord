@@ -1,5 +1,5 @@
 /* Shared admin topbar — mounts into <div id="admin-topbar-root"></div>
-   Bell opens notification dropdown; avatar opens admin settings. */
+   Bell opens notifications; user icon opens account and system options. */
 (function () {
   var CSS =
     '.admin-topbar{display:flex;align-items:center;justify-content:flex-end;gap:14px;' +
@@ -113,14 +113,22 @@
             '</div>' +
           '</div>' +
 
-          '<div class="admin-dropdown" id="adminSettingsDropdown" role="menu" aria-label="Admin settings">' +
+          '<button class="avatar-btn" id="adminSettingsBtn" type="button" aria-label="Account and system menu" aria-expanded="false" aria-controls="adminSettingsDropdown">' +
+            '<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>' +
+          '</button>' +
+          '<div class="admin-dropdown" id="adminSettingsDropdown" aria-label="Account and system menu">' +
             '<a class="settings-profile" href="admin-settings.html">' +
               '<div class="s-avatar"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg></div>' +
               '<div><strong id="adminProfileName">' + escapeHtml(name) + '</strong><span id="adminProfileEmail">' + escapeHtml(email) + '</span></div>' +
             '</a>' +
             '<a class="settings-item" href="admin-settings.html">' +
               '<div class="s-icon"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg></div>' +
-              '<span class="s-text"><strong>Account Settings</strong><small>View and update admin profile</small></span>' +
+              '<span class="s-text"><strong>System Settings</strong><small>View and update admin profile and settings</small></span>' +
+              '<svg class="chev" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>' +
+            '</a>' +
+            '<a class="settings-item" href="system-logs.html">' +
+              '<div class="s-icon"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 4h8l1 3h3v14H4V7h3l1-3z"/><path d="M8 12h8M8 16h8"/></svg></div>' +
+              '<span class="s-text"><strong>System Logs</strong><small>View system activity and audit history</small></span>' +
               '<svg class="chev" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>' +
             '</a>' +
             '<a class="settings-item" href="admin-settings.html#password">' +
@@ -249,6 +257,14 @@
       e.stopPropagation();
       toggleDropdown(notifBtn, notifDrop);
     });
+
+    if (settingsBtn && settingsDrop) {
+      settingsBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleDropdown(settingsBtn, settingsDrop);
+      });
+    }
 
     if (logoutBtn) {
       logoutBtn.addEventListener('click', function (e) {

@@ -45,6 +45,7 @@
   async function rpc(name,args){var result=await client().rpc(name,args);if(result.error)throw result.error;return result.data;}
   async function signup(payload){
     checkPassword(payload.password);
+    if (!/^[0-9]{1,20}$/.test(String(payload.phone || ''))) throw new Error('Mobile number is required and must contain digits only (up to 20 digits).');
     var names = [payload.first_name, payload.middle_name, payload.last_name, payload.extension_name].map(function(value){return String(value || '').trim();});
     if (!names[0] || !names[1] || !names[2]) throw new Error('First name, middle name, and last name are required.');
     if (names.some(function(name){return Array.from(name).length > 80;}) || Array.from(names.filter(Boolean).join(' ')).length > 160) throw new Error('Each name must be at most 80 characters and the combined name at most 160 characters.');

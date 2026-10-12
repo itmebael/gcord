@@ -29,9 +29,7 @@
     {
       label: 'Administration',
       links: [
-        { page: 'notification', href: 'notification.html', label: 'Notification', icon: ICON.notification },
-        { page: 'system-logs', href: 'system-logs.html', label: 'System Logs', icon: ICON.logs },
-        { page: 'admin-settings', href: 'admin-settings.html', label: 'System Settings', icon: ICON.profile }
+        { page: 'notification', href: 'notification.html', label: 'Notification', icon: ICON.notification }
       ]
     }
   ];

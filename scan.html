@@ -473,12 +473,12 @@
             <form class="manual-form" id="manualForm" novalidate>
               <div class="field">
                 <label for="manualClaimer">Claimed by (customer name)</label>
-                <input id="manualClaimer" name="claimant" type="text" maxlength="160" placeholder="Enter the name of the person receiving the cash" required />
+                <input id="manualClaimer" name="claimant" type="text" autocapitalize="characters" maxlength="160" placeholder="Enter the name of the person receiving the cash" required />
               </div>
               <div class="form-grid">
                 <div class="field">
                   <label for="manualName">Recipient (GCash account owner)</label>
-                  <input id="manualName" name="recipient" type="text" placeholder="e.g. Maria Santos or J*** S**" required />
+                  <input id="manualName" name="recipient" type="text" autocapitalize="characters" placeholder="e.g. MARIA SANTOS or J*** S**" required />
                 </div>
                 <div class="form-grid two">
                   <div class="field">
@@ -873,6 +873,7 @@
         data.number = value;
       }
       var message = !value && !optionalReceiptTime ? 'Enter ' + (labels[input.name] || 'this field') + '.' : '';
+      if (value && input.name === 'claimant' && !/^[\p{L}\p{M} ]+$/u.test(value)) message = 'Claimant name must contain letters and spaces only.';
       if (value && input.name === 'ref' && GcordTransactions.normalizeRef(value).length < 13) message = 'Reference Number must contain at least 13 digits. Check it against the receipt.';
       if (value && input.name === 'number' && !/^09\d{9}$/.test(value)) {
         var digits = value.replace(/\D/g, '');
@@ -1189,9 +1190,51 @@
     }
   });
 
+  function filterClaimantName(input) {
+    var start = input.selectionStart;
+    var end = input.selectionEnd;
+    var original = input.value;
+    var value = original.replace(/[^\p{L}\p{M} ]/gu, '');
+    if (original === value) return;
+    input.value = value;
+    if (start !== null && end !== null) {
+      input.setSelectionRange(
+        original.slice(0, start).replace(/[^\p{L}\p{M} ]/gu, '').length,
+        original.slice(0, end).replace(/[^\p{L}\p{M} ]/gu, '').length
+      );
+    }
+  }
+
+  ['manualClaimer', 'resultClaimer'].forEach(function (id) {
+    var input = document.getElementById(id);
+    input.addEventListener('input', function (event) {
+      if (!event.isComposing) filterClaimantName(input);
+    });
+    input.addEventListener('compositionend', function () { filterClaimantName(input); });
+  });
+
+  function uppercaseManualName(input) {
+    var start = input.selectionStart;
+    var end = input.selectionEnd;
+    var value = input.value.toUpperCase();
+    if (input.value === value) return;
+    input.value = value;
+    if (start !== null && end !== null) input.setSelectionRange(start, end);
+  }
+
+  ['manualClaimer', 'manualName'].forEach(function (id) {
+    var input = document.getElementById(id);
+    input.addEventListener('input', function (event) {
+      if (!event.isComposing) uppercaseManualName(input);
+    });
+    input.addEventListener('compositionend', function () { uppercaseManualName(input); });
+  });
+
   document.getElementById('manualForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var form = e.target;
+    uppercaseManualName(document.getElementById('manualClaimer'));
+    uppercaseManualName(document.getElementById('manualName'));
     var data = readPayloadFromForm(form);
 
     if (data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) {
