@@ -126,11 +126,6 @@
               '<span class="s-text"><strong>System Settings</strong><small>View and update admin profile and settings</small></span>' +
               '<svg class="chev" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>' +
             '</a>' +
-            '<a class="settings-item" href="system-logs.html">' +
-              '<div class="s-icon"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 4h8l1 3h3v14H4V7h3l1-3z"/><path d="M8 12h8M8 16h8"/></svg></div>' +
-              '<span class="s-text"><strong>System Logs</strong><small>View system activity and audit history</small></span>' +
-              '<svg class="chev" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>' +
-            '</a>' +
             '<a class="settings-item" href="admin-settings.html#password">' +
               '<div class="s-icon"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>' +
               '<span class="s-text"><strong>Change Password</strong><small>Update your account password</small></span>' +
