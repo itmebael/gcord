@@ -348,7 +348,7 @@ ORDER BY transaction_count DESC, total_cash_out DESC;
 
 CREATE VIEW v_admin_account_stats AS
 SELECT
-  COALESCE(SUM(CASE WHEN role = 'super_admin' THEN 1 ELSE 0 END), 0)::BIGINT AS total_admins,
+  COALESCE(SUM(CASE WHEN role::text IN ('admin', 'super_admin') THEN 1 ELSE 0 END), 0)::BIGINT AS total_admins,
   COALESCE(SUM(CASE WHEN role = 'staff' THEN 1 ELSE 0 END), 0)::BIGINT AS total_staff,
   COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0)::BIGINT AS active_accounts,
   COALESCE(SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END), 0)::BIGINT AS inactive_accounts,
