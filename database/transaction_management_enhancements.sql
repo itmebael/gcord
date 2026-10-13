@@ -8,7 +8,14 @@ ALTER TABLE public.transactions
   ADD COLUMN IF NOT EXISTS is_deleted boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
   ADD COLUMN IF NOT EXISTS deleted_by_user_id bigint REFERENCES public.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS deleted_by_name text,
   ADD COLUMN IF NOT EXISTS deletion_reason text;
+
+-- Keep a name snapshot so audit details remain readable if the user account is removed.
+UPDATE public.transactions t
+SET deleted_by_name = u.full_name
+FROM public.users u
+WHERE t.deleted_by_user_id = u.id AND t.deleted_by_name IS NULL;
 
 CREATE INDEX IF NOT EXISTS transactions_active_created_idx
   ON public.transactions(is_deleted, created_at DESC, id DESC);
@@ -115,6 +122,7 @@ BEGIN
 
   UPDATE public.transactions
   SET is_deleted = true, deleted_at = now(), deleted_by_user_id = v_actor,
+      deleted_by_name = (SELECT u.full_name FROM public.users u WHERE u.id = v_actor),
       deletion_reason = v_reason, updated_at = now()
   WHERE id = p_transaction_id;
   INSERT INTO public.transaction_audit_events(transaction_id, event_type, actor_user_id, reason)

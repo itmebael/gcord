@@ -222,6 +222,7 @@
       isDeleted: row.is_deleted === true,
       deletedAt: row.deleted_at || null,
       deletedBy: row.deleted_by_user_id == null ? null : String(row.deleted_by_user_id),
+      deletedByName: row.deleted_by_name || null,
       deletionReason: row.deletion_reason || '',
       source: row.source || 'scan',
       notes: row.notes || '',
@@ -605,7 +606,7 @@
     var user = getSession();
     var q = sb
       .from('transactions')
-      .select('id,ref_no,recipient_name,claimant_name,recipient_number,amount,txn_date,txn_time,status,source,notes,created_by_user_id,created_at,is_deleted,deleted_at,deleted_by_user_id,deletion_reason')
+      .select('id,ref_no,recipient_name,claimant_name,recipient_number,amount,txn_date,txn_time,status,source,notes,created_by_user_id,created_at,is_deleted,deleted_at,deleted_by_user_id,deletion_reason,deleted_by_name')
       .order('created_at', { ascending: false }).order('id', { ascending: false });
 
     if (options.userId) {

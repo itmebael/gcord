@@ -88,7 +88,7 @@
   }
   .menu svg { flex: 0 0 auto; }
   .main { min-width: 0; padding: 22px clamp(20px, 3vw, 42px) 34px; }
-  .page { max-width: 960px; margin: 0 auto; }
+  .page { max-width: 1320px; margin: 0 auto; }
   .page-banner {
     background: rgba(255,255,255,0.9);
     border: 1px solid rgba(10,37,64,0.2);
@@ -411,7 +411,23 @@
   .calendar-btn:hover { background: #0052CC; }
   .filter-chip { background: #E8F1FF; border: 1px solid #D5E4FF; }
   .calendar-popover { border-color: rgba(255,255,255,0.9); box-shadow: 0 24px 60px -20px rgba(32,77,150,0.42); }
-  .log-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .log-list { display: block; overflow-x: auto; border: 1px solid #DCE5F0; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 16px 42px -30px rgba(29,65,120,.42); }
+  .log-table { width: 100%; min-width: 880px; border-collapse: separate; border-spacing: 0; text-align: left; }
+  .log-table th, .log-table td { padding: 13px 16px; border-bottom: 1px solid #E8EDF4; white-space: nowrap; }
+  .log-table th { position: sticky; top: 0; z-index: 1; background: #F5F8FC; color: #43566D; font-size: 11px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+  .log-table tbody tr:last-child td { border-bottom: 0; }
+  .log-table tbody tr:hover { background: #F8FAFD; }
+  .log-table td { color: #263B53; font-size: 13px; }
+  .log-id { color: #73849A !important; font-variant-numeric: tabular-nums; }
+  .log-time { color: #53677E !important; font-variant-numeric: tabular-nums; }
+  .log-area { color: #334B66 !important; font-weight: 650; }
+  .log-section { color: #50647B !important; }
+  .log-action { display: inline-flex; align-items: center; border-radius: 5px; padding: 5px 9px; background: #DCEBFF; color: #1458A6; font-size: 11px; font-weight: 800; }
+  .log-action.create { background: #DDF5EC; color: #137253; }
+  .log-action.warning { background: #FFF0D7; color: #A85B08; }
+  .log-action.error { background: #FCE4E4; color: #AA3333; }
+  .log-item { color: #49627D !important; }
+  .log-actor { color: #356A86 !important; font-weight: 650; }
   .empty-state {
     grid-column: 1 / -1;
     border: 1px dashed #BFD2EB;
@@ -435,7 +451,7 @@
   .log-body strong { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
   .log-body time { color: #58738E; font-size: 11px; }
   .status { min-width: 72px; padding: 6px 10px; font-size: 11px; }
-  @media (max-width: 760px) { .log-list { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) { .page { max-width: none; } .log-table th, .log-table td { padding: 11px 12px; } }
 </style>
   <link rel="stylesheet" href="responsive.css" />
 </head>
@@ -544,12 +560,29 @@
       : GcordAPI.manilaDateKey(created);
     var iconKey = row.icon || 'info';
     var icon = ICONS[iconKey] || ICONS.info;
+    var code = String(row.action_code || 'activity').toLowerCase();
+    var action = code.replace(/[_-]+/g, ' ').replace(/\b\w/g, function (letter) { return letter.toUpperCase(); });
+    var section = /login|logout|account|user|signup|profile|password|verify/.test(code) ? 'User'
+      : /transaction|duplicate|claimant|delete/.test(code) ? 'Transaction'
+      : /report|export/.test(code) ? 'Reports'
+      : /notification/.test(code) ? 'Notification'
+      : 'System';
+    var itemId = row.transaction_id != null ? String(row.transaction_id) + ' (Transaction)'
+      : row.user_id != null ? String(row.user_id) + ' (User)'
+      : 'Not applicable';
     return {
+      id: row.id,
       date: dateKey,
       timeLabel: isNaN(created.getTime()) ? row.created_at : created.toLocaleString('en-US', {
-        timeZone: 'Asia/Manila',
-        month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit'
-      }) + ' PHT',
+        timeZone: 'Asia/Manila', month: 'short', day: '2-digit', year: 'numeric',
+        hour: 'numeric', minute: '2-digit'
+      }),
+      area: row.actor_role === 'super_admin' ? 'Super Admin' : row.actor_role === 'admin' ? 'Admin' : row.actor_role === 'staff' ? 'Staff' : 'System',
+      section: section,
+      action: action,
+      itemId: itemId,
+      actor: row.actor_name || 'Not available',
+      actionClass: /create|signup/.test(code) ? 'create' : row.status === 'error' ? 'error' : row.status === 'warning' ? 'warning' : '',
       message: row.message || row.action_code,
       status: row.status === 'warning' || row.status === 'error' ? 'warning' : 'success',
       icon: icon.cls,
@@ -606,19 +639,18 @@
         (selectedDate ? ('No logs found for ' + formatDisplay(selectedDate) + '.') : 'No system logs found.') +
         '</div>';
     } else {
-      logList.innerHTML = filtered.map(function (log) {
-        return '' +
-          '<article class="log-card">' +
-            '<div class="log-icon ' + log.icon + '" aria-hidden="true">' +
-              '<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">' + log.iconSvg + '</svg>' +
-            '</div>' +
-            '<div class="log-body">' +
-              '<strong>' + log.message + '</strong>' +
-              '<time>' + log.timeLabel + '</time>' +
-            '</div>' +
-            '<span class="status ' + log.status + '">' + (log.status === 'warning' ? 'Warning' : 'Success') + '</span>' +
-          '</article>';
-      }).join('');
+      logList.innerHTML = '<table class="log-table"><thead><tr><th>ID</th><th>Logged on</th><th>Event area</th><th>Section</th><th>Action</th><th>Item ID</th><th>Who did?</th></tr></thead><tbody>' +
+        filtered.map(function (log) {
+          return '<tr title="' + escapeHtml(log.message) + '">' +
+            '<td class="log-id">' + escapeHtml(log.id) + '</td>' +
+            '<td class="log-time">' + escapeHtml(log.timeLabel) + '</td>' +
+            '<td class="log-area">' + escapeHtml(log.area) + '</td>' +
+            '<td class="log-section">' + escapeHtml(log.section) + '</td>' +
+            '<td><span class="log-action ' + log.actionClass + '">' + escapeHtml(log.action) + '</span></td>' +
+            '<td class="log-item">' + escapeHtml(log.itemId) + '</td>' +
+            '<td class="log-actor">' + escapeHtml(log.actor) + '</td>' +
+            '</tr>';
+        }).join('') + '</tbody></table>';
     }
 
     if (selectedDate) {
@@ -630,6 +662,12 @@
       filterChipText.textContent = '';
       calendarBtnLabel.textContent = 'Calendar';
     }
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
+    });
   }
 
   function selectDate(key) {

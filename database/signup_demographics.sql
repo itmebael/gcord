@@ -188,5 +188,7 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION public.app_admin_create_user(jsonb) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.app_admin_create_user(jsonb) TO authenticated;
+-- The app calls this RPC through Supabase's anon key and validates the
+-- application session and admin role inside the SECURITY DEFINER function.
+GRANT EXECUTE ON FUNCTION public.app_admin_create_user(jsonb) TO anon,authenticated;
 NOTIFY pgrst,'reload schema';
