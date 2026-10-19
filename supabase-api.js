@@ -91,6 +91,11 @@
       window.location.href = 'login.html';
       return null;
     }
+    if (user.verification_status && user.verification_status !== 'verified') {
+      clearSession();
+      window.location.replace('login.html');
+      return null;
+    }
     if (options.adminOnly && !isAdmin(user)) {
       window.location.href = 'dashboard.html';
       return null;
@@ -98,7 +103,7 @@
     return user;
   }
 
-  // Google accounts may wait on the dashboard, without access to application data.
+  // Recheck approval so revoked accounts lose access during an existing session.
   function watchApproval() {
     var user = getSession();
     if (!user || !user.verification_status || !user.session_token) return;
@@ -436,6 +441,10 @@
   }
 
   async function createUser(payload) {
+    function accountText(value) {
+      var text = String(value || '').trim();
+      return /^n\/a$/i.test(text) ? '' : text;
+    }
     var sb = requireClient();
     var username = String(payload.username || '').trim() ||
       String(payload.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '');
@@ -455,10 +464,10 @@
       p_details: {
         email: String(payload.email || '').trim().toLowerCase(),
         password: password,
-        first_name: String(payload.first_name || '').trim(),
-        middle_name: payload.middle_name ? String(payload.middle_name).trim() : null,
-        last_name: String(payload.last_name || '').trim(),
-        extension_name: payload.extension_name ? String(payload.extension_name).trim() : null,
+        first_name: accountText(payload.first_name),
+        middle_name: accountText(payload.middle_name) || null,
+        last_name: accountText(payload.last_name),
+        extension_name: accountText(payload.extension_name) || null,
         phone: payload.phone ? (normalizePhilippineMobile(payload.phone) || normalizeNumber(payload.phone)) : null,
         role: role,
         status: payload.status || 'active',
@@ -470,7 +479,7 @@
           province: address.province || null,
           city: address.city || null,
           barangay: address.barangay || null,
-          street: address.street || null
+          street: accountText(address.street) || null
         }
       }
     });

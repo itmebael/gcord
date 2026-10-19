@@ -131,12 +131,20 @@ DECLARE
   v_status text := COALESCE(p_details->>'status', 'active');
   v_address jsonb := p_details->'address';
   v_birthday date;
+  v_field text;
 BEGIN
   IF v_actor_id IS NULL OR v_actor_role NOT IN ('admin','super_admin') THEN
     RAISE EXCEPTION 'Admin access required.';
   END IF;
+  FOREACH v_field IN ARRAY ARRAY['first_name', 'middle_name', 'last_name', 'extension_name', 'phone'] LOOP
+    IF lower(trim(p_details->>v_field)) = 'n/a' THEN
+      p_details := jsonb_set(p_details, ARRAY[v_field], 'null'::jsonb);
+    END IF;
+  END LOOP;
+  IF lower(trim(v_address->>'street')) = 'n/a' THEN
+    v_address := jsonb_set(v_address, '{street}', 'null'::jsonb);
+  END IF;
   IF NULLIF(trim(p_details->>'first_name'), '') IS NULL
-     OR NULLIF(trim(p_details->>'middle_name'), '') IS NULL
      OR NULLIF(trim(p_details->>'last_name'), '') IS NULL
      OR v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN
     RAISE EXCEPTION 'Enter the required name and a valid email address.';
@@ -180,7 +188,7 @@ BEGIN
     verification_status,verified_at,verified_by_user_id
   ) VALUES (
     v_username,v_email,crypt(p_details->>'password',gen_salt('bf',12)),
-    trim(p_details->>'first_name'),trim(p_details->>'last_name'),trim(p_details->>'middle_name'),
+    trim(p_details->>'first_name'),trim(p_details->>'last_name'),NULLIF(trim(p_details->>'middle_name'),''),
     NULLIF(trim(p_details->>'extension_name'),''),NULLIF(trim(p_details->>'phone'),''),v_role::public.user_role,v_status::public.user_status,
     v_birthday,p_details->>'sex',p_details->>'civil_status',
     v_address->'region'->>'code',v_address->'region'->>'name',

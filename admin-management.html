@@ -628,8 +628,8 @@
           <input id="lastName" name="last_name" class="name-input" autocomplete="family-name" required />
         </div>
         <div class="field">
-          <label for="middleName">Middle Name <span class="required-mark" aria-label="required">*</span></label>
-          <input id="middleName" name="middle_name" class="name-input" autocomplete="additional-name" required />
+          <label for="middleName">Middle Name</label>
+          <input id="middleName" name="middle_name" class="name-input" autocomplete="additional-name" />
         </div>
       </div>
       <div class="form-grid two">
@@ -1080,12 +1080,16 @@
       password: document.getElementById('password').value
     };
 
+    ['first_name', 'middle_name', 'last_name', 'extension_name'].forEach(function (field) {
+      if (/^n\/a$/i.test(payload[field].trim())) payload[field] = '';
+    });
+    if (/^n\/a$/i.test(String(payload.address.street || '').trim())) payload.address.street = '';
     var passwordStrong = payload.password.length >= 8 && /[A-Z]/.test(payload.password) && /[a-z]/.test(payload.password) && /\d/.test(payload.password) && /[^A-Za-z0-9\s]/.test(payload.password);
     if (!passwordStrong) {
       showToast('Password needs 8+ characters, uppercase, lowercase, a number, and a special character.', true);
       return;
     }
-    if (!payload.first_name || !payload.middle_name || !payload.last_name || !payload.email || !payload.birthday ||
+    if (!payload.first_name || !payload.last_name || !payload.email || !payload.birthday ||
         !payload.sex || !payload.civil_status || !payload.address.region || !payload.address.city ||
         !payload.address.barangay) {
       showToast('Please complete all required fields.', true);

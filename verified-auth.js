@@ -92,7 +92,9 @@
     try{
       var result=await client().auth.getSession();if(result.error)throw result.error;
       if(!result.data.session)throw new Error('Google sign-in did not finish. Please try again.');
-      var user=await rpc('app_login_verified_identity',{});GcordAPI.setSession(user);
+      var user=await rpc('app_login_verified_identity',{});
+      if(user.verification_status!=='verified')throw new Error('Account is not verified yet. Wait for Admin approval.');
+      GcordAPI.setSession(user);
       await client().auth.signOut({scope:'local'});location.replace(GcordAPI.isAdmin(user)?'admin-dashboard.html':'dashboard.html');
     }catch(error){message(error.message);await client().auth.signOut({scope:'local'});history.replaceState(null,'',location.pathname);}
   }

@@ -59,7 +59,7 @@ DECLARE v_email text:=public.app_verified_auth_email(); u public.users%ROWTYPE; 
 BEGIN
   SELECT * INTO u FROM public.users WHERE lower(email)=v_email FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Complete staff signup first using this email address.'; END IF;
-  IF u.status::text<>'active' OR COALESCE(u.verification_status::text,'pending') NOT IN ('pending','verified') THEN
+  IF u.status::text<>'active' OR COALESCE(u.verification_status::text,'pending') <> 'verified' THEN
     RAISE EXCEPTION 'Your account must be active and approved by your admin before signing in.';
   END IF;
   v_token:=replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-','');
