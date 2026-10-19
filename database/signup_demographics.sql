@@ -29,14 +29,26 @@ DECLARE
   v_email text := public.app_verified_auth_email();
   v_id bigint;
   v_birthday date;
+  v_field text;
   v_address jsonb := p_details->'address';
 BEGIN
+  -- Normalize N/A before validating or storing signup details.
+  FOREACH v_field IN ARRAY ARRAY['first_name', 'middle_name', 'last_name', 'extension_name'] LOOP
+    IF lower(trim(p_details->>v_field)) = 'n/a' THEN
+      p_details := jsonb_set(p_details, ARRAY[v_field], 'null'::jsonb);
+    END IF;
+  END LOOP;
+  IF lower(trim(v_address->>'street')) = 'n/a' THEN
+    v_address := jsonb_set(v_address, '{street}', 'null'::jsonb);
+  END IF;
+  IF COALESCE(p_details->>'phone', '') !~ '^[0-9]{11}$' THEN
+    RAISE EXCEPTION 'Mobile number must contain exactly 11 digits.';
+  END IF;
   PERFORM public.app_validate_new_password(p_password);
 
   IF NULLIF(trim(p_details->>'first_name'), '') IS NULL
-     OR NULLIF(trim(p_details->>'middle_name'), '') IS NULL
      OR NULLIF(trim(p_details->>'last_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'First name, middle name, and last name are required.';
+    RAISE EXCEPTION 'First name and last name are required.';
   END IF;
   IF length(concat_ws(' ', trim(p_details->>'first_name'), NULLIF(trim(p_details->>'middle_name'), ''),
        trim(p_details->>'last_name'), NULLIF(trim(p_details->>'extension_name'), ''))) > 160 THEN

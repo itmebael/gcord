@@ -577,6 +577,7 @@ AS $$
   WHERE s.session_token = app_session_token()
     AND s.is_active = TRUE
     AND u.status = 'active'
+    AND u.verification_status::text = 'verified'
   LIMIT 1;
 $$;
 
@@ -593,6 +594,7 @@ AS $$
   WHERE s.session_token = app_session_token()
     AND s.is_active = TRUE
     AND u.status = 'active'
+    AND u.verification_status::text = 'verified'
   LIMIT 1;
 $$;
 
@@ -698,6 +700,13 @@ BEGIN
 
   IF u.status <> 'active' THEN
     RETURN QUERY SELECT FALSE, 'This account is inactive.'::TEXT,
+      NULL::TEXT, NULL::BIGINT, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR,
+      NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::user_role;
+    RETURN;
+  END IF;
+
+  IF COALESCE(u.verification_status::text, 'pending') <> 'verified' THEN
+    RETURN QUERY SELECT FALSE, 'Account is not verified yet. Wait for Admin approval.'::TEXT,
       NULL::TEXT, NULL::BIGINT, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR,
       NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, NULL::user_role;
     RETURN;

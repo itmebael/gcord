@@ -54,6 +54,7 @@
       full_name: user.full_name || [user.first_name, user.middle_name || user.middle_initial, user.last_name, user.extension_name].filter(Boolean).join(' ').trim(),
       role: user.role,
       phone: user.phone || null,
+      verification_status: user.verification_status || null,
       session_token: user.session_token || null
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -96,6 +97,56 @@
     }
     return user;
   }
+
+  // Google accounts may wait on the dashboard, without access to application data.
+  function watchApproval() {
+    var user = getSession();
+    if (!user || !user.verification_status || !user.session_token) return;
+    var panel;
+    var checking = false;
+    function lock() {
+      if (panel) return;
+      panel = document.createElement('section');
+      panel.setAttribute('role', 'status');
+      panel.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#f8fafc;display:grid;place-content:center;text-align:center;padding:24px;color:#1e293b;font:16px system-ui';
+      var title = document.createElement('h1');
+      title.textContent = 'Waiting for admin approval';
+      var description = document.createElement('p');
+      description.textContent = 'Your dashboard features will become available after your account is approved.';
+      var logout = document.createElement('button');
+      logout.textContent = 'Log out';
+      logout.onclick = function () { clearSession(); location.replace('login.html'); };
+      panel.append(title, description, logout);
+      Array.from(document.body.children).forEach(function (child) { child.inert = true; });
+      document.body.appendChild(panel);
+    }
+    async function check() {
+      if (checking) return;
+      checking = true;
+      try {
+        var result = await requireClient().rpc('app_approval_status');
+        if (result.error) { lock(); return; }
+        if (!result.data || result.data === 'rejected') {
+          clearSession(); location.replace('login.html'); return;
+        }
+        if (result.data === 'verified') {
+          if (user.verification_status !== 'verified' || panel) {
+            user.verification_status = 'verified'; setSession(user); location.reload();
+          }
+        } else {
+          user.verification_status = 'pending'; setSession(user); lock();
+          if (!location.pathname.endsWith('/dashboard.html')) location.replace('dashboard.html');
+        }
+      } catch (error) { lock(); }
+      finally { checking = false; }
+    }
+    if (user.verification_status !== 'verified') lock();
+    check();
+    setInterval(check, 5000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchApproval);
+  else watchApproval();
 
   function formatAmount(value) {
     var n = Number(value) || 0;
@@ -316,7 +367,7 @@
 
     if (!user) throw new Error(rpc.error ? ('Login failed. Run database/rls_privacy.sql in Supabase. (' + rpc.error.message + ')') : 'Account not found.');
     if (user.status !== 'active') throw new Error('This account is inactive.');
-    if (user.verification_status && user.verification_status !== 'verified') {
+    if (user.verification_status !== 'verified') {
       throw new Error('Account is not verified yet. Wait for Admin approval.');
     }
 
@@ -1336,9 +1387,7 @@
       sb.rpc('app_current_user_role'),
       sb.from('v_admin_account_stats').select('*').maybeSingle(),
       sb.from('v_transaction_stats').select('*').maybeSingle(),
-      sb.from('v_daily_transaction_trends').select('txn_date,total_count').order('txn_date', { ascending: false }).limit(7),
-      listSystemLogs(),
-      getTopUsers(5)
+      sb.from('v_daily_transaction_trends').select('txn_date,total_count').order('txn_date', { ascending: false }).limit(7)
     ]);
     if (results[0].error) throw results[0].error;
     if (results[1].error) throw results[1].error;
@@ -1368,8 +1417,6 @@
       duplicateBlocked: Number(transactionStats.duplicate_blocked) || 0,
       verifiedTransactions: Number(transactionStats.verified_count) || 0,
       transactions: trend,
-      recentLogs: results[5].slice(0, 5),
-      topUsers: results[6],
       cashOutLabel: formatAmount(transactionStats.total_cash_out)
     };
   }

@@ -82,7 +82,7 @@ DECLARE v_email text:=public.app_verified_auth_email(); u public.users%ROWTYPE; 
 BEGIN
   SELECT * INTO u FROM public.users WHERE lower(email)=v_email FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Complete staff signup first using this email address.'; END IF;
-  IF u.status::text<>'active' OR u.verification_status::text<>'verified' THEN
+  IF u.status::text<>'active' OR COALESCE(u.verification_status::text,'pending') NOT IN ('pending','verified') THEN
     RAISE EXCEPTION 'Your account must be active and approved by your admin before signing in.';
   END IF;
   v_token:=replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-','');
@@ -90,7 +90,7 @@ BEGIN
   INSERT INTO public.user_sessions(user_id,session_token,is_active) VALUES(u.id,v_token,true);
   UPDATE public.users SET last_login_at=now() WHERE id=u.id;
   RETURN jsonb_build_object('id',u.id,'username',u.username,'email',u.email,'first_name',u.first_name,
-    'last_name',u.last_name,'full_name',u.full_name,'phone',u.phone,'role',u.role,'session_token',v_token);
+    'last_name',u.last_name,'full_name',u.full_name,'phone',u.phone,'role',u.role,'verification_status',u.verification_status,'session_token',v_token);
 END $$;
 -- Close the unverified registration paths. Existing admin RPCs remain available.
 REVOKE INSERT ON public.users FROM PUBLIC,anon,authenticated;

@@ -1,5 +1,11 @@
 # Run locally
 
+Supabase and bcrypt browser scripts are served from this project to avoid
+third-party CDN storage warnings. Bundled versions are Supabase JS 2.118.0
+(`supabase.vendor.js`) and bcryptjs 2.4.3 (`bcrypt.vendor.js`); their license
+notices are included in the corresponding `.vendor.LICENSE` files. Deploy
+these files alongside the HTML pages when publishing updates.
+
 Use Node.js 22 or newer and run `npm start` from this directory. Open
 http://localhost:8001/scan.html and sign in there.
 
