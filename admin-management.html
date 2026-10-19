@@ -743,14 +743,14 @@
 <div class="backdrop" id="userDetailModal" aria-hidden="true">
   <div class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="userDetailTitle">
     <h2 id="userDetailTitle">Account Details</h2>
-    <p class="sub" id="userDetailSub">Review account details and verification status.</p>
+    <p class="sub" id="userDetailSub">Review account details and approve or reject the signup.</p>
 
     <div class="info-list" id="detailInfo"></div>
 
     <div class="detail-actions">
       <button class="btn ghost" type="button" id="closeUserDetail">Close</button>
       <button class="btn" type="button" id="rejectUserBtn" style="background:#FDEAEA;color:#DC2626;">Reject</button>
-      <button class="btn primary" type="button" id="verifyUserBtn">Verify Account</button>
+      <button class="btn primary" type="button" id="verifyUserBtn">Approve</button>
     </div>
   </div>
 </div>
@@ -837,7 +837,7 @@
   }
 
   function verificationLabel(v) {
-    if (v === 'verified') return 'Verified';
+    if (v === 'verified') return 'Approved';
     if (v === 'rejected') return 'Rejected';
     return 'Pending';
   }
@@ -869,15 +869,15 @@
     document.getElementById('userDetailTitle').textContent = name || 'Account Details';
     document.getElementById('userDetailSub').textContent =
       user.verification_status === 'verified'
-        ? 'This account is verified and can use the system.'
-        : 'User cannot use the system until this account is verified.';
+        ? 'This account is approved. Active accounts can sign in.'
+        : 'This account cannot sign in until an admin approves it.';
 
     var rows = [
       ['Email', user.email || '—'],
       ['Phone', user.phone || '—'],
       ['Role', roleLabel(user.role)],
       ['Account Status', user.status === 'inactive' ? 'Inactive' : 'Active'],
-      ['Verification', verificationLabel(user.verification_status)],
+      ['Approval', verificationLabel(user.verification_status)],
       ['Created', user.created_at ? new Date(user.created_at).toLocaleString() : '—'],
       ['Last Login', user.last_login_at ? new Date(user.last_login_at).toLocaleString() : 'Never']
     ];
@@ -890,7 +890,7 @@
     var rejectBtn = document.getElementById('rejectUserBtn');
     var alreadyVerified = user.verification_status === 'verified';
     verifyBtn.disabled = alreadyVerified;
-    verifyBtn.textContent = alreadyVerified ? 'Already Verified' : 'Verify Account';
+    verifyBtn.textContent = alreadyVerified ? 'Approved' : 'Approve';
     rejectBtn.disabled = user.verification_status === 'rejected';
 
     detailModal.classList.add('active');
@@ -945,6 +945,7 @@
             '<button class="action-btn edit" type="button" data-action="edit" title="' + editTitle + '" aria-label="Edit role for ' + name + '">' +
               '<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3l1 1a2.1 2.1 0 0 1 0 3L8 20l-4 1 1-4 11.5-13.5z"/></svg>' +
             '</button>' +
+            '<button class="btn ghost" type="button" data-action="review">Review</button>' +
             actionBtn +
           '</div>' +
         '</div>';
@@ -1134,6 +1135,11 @@
 
     e.stopPropagation();
 
+    if (btn.dataset.action === 'review') {
+      openUserDetail(user);
+      return;
+    }
+
     if (btn.dataset.action === 'delete') {
       showToast('Accounts cannot be deleted. Deactivate instead.', true);
       return;
@@ -1210,20 +1216,20 @@
     if (!selectedUserId) return;
     try {
       await GcordAPI.setUserVerification(selectedUserId, 'verified');
-      showToast('Account verified. User can now log in.');
+      showToast('Account approved. Active users can now sign in.');
       closeUserDetail();
       await loadUsers();
     } catch (err) {
-      showToast(err.message || 'Verify failed.', true);
+      showToast(err.message || 'Approval failed.', true);
     }
   });
 
   document.getElementById('rejectUserBtn').addEventListener('click', async function () {
     if (!selectedUserId) return;
-    if (!confirm('Reject this account verification?')) return;
+    if (!confirm('Reject this signup? The user will not be able to sign in.')) return;
     try {
       await GcordAPI.setUserVerification(selectedUserId, 'rejected');
-      showToast('Account verification rejected.');
+      showToast('Account rejected.');
       closeUserDetail();
       await loadUsers();
     } catch (err) {

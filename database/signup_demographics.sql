@@ -1,4 +1,4 @@
-﻿-- Add signup demographics and address fields to an existing GCORD database.
+-- Add signup demographics and address fields to an existing GCORD database.
 -- Run this after database/20260920_system_update.sql in Supabase SQL Editor.
 -- Safe to rerun. Existing users keep NULL for fields they never provided.
 BEGIN;
@@ -91,7 +91,7 @@ BEGIN
     v_address->'city'->>'code', v_address->'city'->>'name',
     v_address->'barangay'->>'code', v_address->'barangay'->>'name',
     NULLIF(trim(v_address->>'street'), ''), p_details->>'phone',
-    'staff', 'active', 'verified', now()
+    'staff', 'active', 'pending', NULL
   ) RETURNING id INTO v_id;
 
   INSERT INTO public.user_security_settings(user_id,login_alerts,duplicate_alerts,require_reauth)

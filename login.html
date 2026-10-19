@@ -1887,7 +1887,7 @@ function togglePwd() {
       document.getElementById('suPassword').value = '';
       document.getElementById('suConfirmPassword').value = '';
       validatePasswordMatch();
-      alert('Email verified and account created. You can now sign in.');
+      alert('Account created successfully. Please wait for your admin to approve your account before signing in.');
       show('login');
     } catch (err) {
       if (err.name !== 'AbortError') alert(err.message || 'Signup failed.');

@@ -1,4 +1,4 @@
-﻿-- Apply once in Supabase SQL Editor on the existing GCORD database.
+-- Apply once in Supabase SQL Editor on the existing GCORD database.
 -- Requires user_verification.sql and admin_staff_earnings.sql. Safe to rerun.
 -- Keeps existing records and legacy ID data; new signup uses verified email only.
 -- Supabase Auth verifies email; existing public.users and app sessions stay in use.
@@ -61,7 +61,7 @@ BEGIN
   INSERT INTO public.users(username,email,password_hash,first_name,last_name,middle_name,extension_name,phone,role,status,verification_status,verified_at)
   VALUES ('staff_'||replace(gen_random_uuid()::text,'-',''),v_email,crypt(p_password,gen_salt('bf',12)),
     trim(p_details->>'first_name'),trim(p_details->>'last_name'),NULLIF(trim(p_details->>'middle_name'),''),
-    NULLIF(trim(p_details->>'extension_name'),''),p_details->>'phone','staff','active','verified',now()) RETURNING id INTO v_id;
+    NULLIF(trim(p_details->>'extension_name'),''),p_details->>'phone','staff','active','pending',NULL) RETURNING id INTO v_id;
   INSERT INTO public.user_security_settings(user_id,login_alerts,duplicate_alerts,require_reauth)
   VALUES(v_id,true,true,false) ON CONFLICT(user_id) DO NOTHING;
   RETURN v_id;
