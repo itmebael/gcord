@@ -15,7 +15,7 @@
 
   var MENU = [
     { page: 'dashboard', href: 'dashboard.html', label: 'Dashboard', icon: ICON.dashboard },
-    { page: 'transactions', href: 'dashboard.html#transactions', label: 'My Transactions', icon: ICON.transactions },
+    { page: 'transactions', href: 'dashboard.html#transactions', label: 'Transaction', icon: ICON.transactions },
     { page: 'scan', href: 'scan.html', label: 'Scan and Records', icon: ICON.scan },
     { page: 'duplicate', href: 'duplicate.html', label: 'Duplicate Management', icon: ICON.duplicate },
     { page: 'reports', href: 'reports.html', label: 'Analytics and Reports', icon: ICON.reports },

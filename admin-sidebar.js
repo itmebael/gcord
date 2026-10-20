@@ -20,7 +20,7 @@
       links: [
         { page: 'admin-dashboard', href: 'admin-dashboard.html', label: 'Dashboard', icon: ICON.dashboard },
         { page: 'admin-management', href: 'admin-management.html', label: 'Admin Management', icon: ICON.admin },
-        { page: 'transactions', href: 'dashboard.html#transactions', label: 'My Transactions', icon: ICON.transactions },
+        { page: 'transactions', href: 'dashboard.html#transactions', label: 'Transaction', icon: ICON.transactions },
         { page: 'scan', href: 'scan.html', label: 'Scan and Records', icon: ICON.scan },
         { page: 'duplicate', href: 'duplicate.html', label: 'Duplicate Management', icon: ICON.duplicate },
         { page: 'admin-reports', href: 'admin-reports.html', label: 'Analytics and Reports', icon: ICON.reports },
