@@ -420,7 +420,8 @@
     var sb = requireClient();
     var q = sb.from('users').select(
       'id,username,email,first_name,last_name,middle_initial,middle_name,extension_name,full_name,phone,role,status,age,birthday,valid_id_url,face_capture_url,verification_status,verified_at,created_at,last_login_at'
-    ).order('id', { ascending: true });
+    ).order('created_at', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: false });
     if (filters && filters.role && filters.role !== 'all') q = q.eq('role', filters.role);
     if (filters && filters.status) q = q.eq('status', filters.status);
     var res = await q;
