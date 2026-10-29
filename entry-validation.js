@@ -4,6 +4,8 @@
   var validName = /^[\p{L}\p{M} .’'\-\u2010\u2011*•·]+$/u;
 
   function bind(input, isName) {
+    var isAmount = input.name === 'amount';
+    var amountHint = 'Only digits and one decimal point are allowed. Dashes are not allowed.';
     var container = input.closest('.field') || input.parentElement;
     var error = document.createElement('small');
     error.id = input.id + 'CharacterError';
@@ -13,9 +15,14 @@
     error.hidden = true;
     container.appendChild(error);
     input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), error.id].filter(Boolean).join(' '));
-    if (!isName) input.setAttribute('inputmode', 'numeric');
+    if (!isName) input.setAttribute('inputmode', isAmount ? 'decimal' : 'numeric');
 
     function message(value) {
+      if (isAmount) {
+        if (!value.trim()) return 'Enter the amount.';
+        if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(value)) return amountHint;
+        return Number.isFinite(Number(value)) && Number(value) > 0 ? '' : 'Amount must be greater than zero.';
+      }
       if (!value.trim()) return 'Enter ' + (isName ? 'the owner name.' : input.name === 'ref' ? 'the reference number.' : 'the phone number.');
       if (isName && (!validName.test(value) || !/\p{L}/u.test(value))) return 'Owner name must contain letters; spaces, apostrophes, periods, hyphens and name masks are allowed. Numbers are not allowed.';
       if (!isName && !/^[0-9]+$/.test(value)) return (input.name === 'ref' ? 'Reference number' : 'Phone number') + ' must contain digits only (0–9).';
@@ -25,12 +32,25 @@
       error.textContent = text;
       error.hidden = !text;
     }
-    function filter(value) { return value.replace(isName ? nameCharacters : /[^0-9]/g, ''); }
+    function filter(value) {
+      if (isAmount) {
+        var decimalSeen = false;
+        return value.replace(/[^0-9.]/g, '').replace(/\./g, function () {
+          if (decimalSeen) return '';
+          decimalSeen = true;
+          return '.';
+        });
+      }
+      return value.replace(isName ? nameCharacters : /[^0-9]/g, '');
+    }
     input.addEventListener('beforeinput', function (event) {
       if (event.isComposing || !event.data || event.inputType.indexOf('insert') !== 0) return;
-      if (filter(event.data) !== event.data) {
+      var proposed = isAmount
+        ? input.value.slice(0, input.selectionStart) + event.data + input.value.slice(input.selectionEnd)
+        : event.data;
+      if (filter(proposed) !== proposed) {
         event.preventDefault();
-        show(isName ? 'Numbers and unsupported symbols are not allowed in the owner name.' : 'Only digits (0–9) are allowed.');
+        show(isAmount ? amountHint : isName ? 'Numbers and unsupported symbols are not allowed in the owner name.' : 'Only digits (0–9) are allowed.');
       }
     });
     function clean() {
@@ -39,7 +59,7 @@
       var end = input.selectionEnd;
       input.value = filter(original);
       if (original !== input.value && start !== null && end !== null) input.setSelectionRange(filter(original.slice(0, start)).length, filter(original.slice(0, end)).length);
-      show(original !== input.value ? (isName ? 'Invalid characters removed. Owner names cannot contain numbers.' : 'Invalid characters removed. Only digits (0–9) are allowed.') : message(input.value));
+      show(original !== input.value ? (isAmount ? 'Invalid characters removed. ' + amountHint : isName ? 'Invalid characters removed. Owner names cannot contain numbers.' : 'Invalid characters removed. Only digits (0–9) are allowed.') : message(input.value));
     }
     input.addEventListener('input', function (event) { if (!event.isComposing) clean(); });
     input.addEventListener('compositionend', clean);
@@ -58,7 +78,7 @@
     }, true);
   }
   function init() {
-    ['manualName', 'manualNumber', 'manualRef', 'editRecipient', 'editNumber', 'editRef'].forEach(function (id) {
+    ['manualName', 'manualNumber', 'manualRef', 'manualAmount', 'editRecipient', 'editNumber', 'editRef'].forEach(function (id) {
       var input = document.getElementById(id);
       if (input) bind(input, input.name === 'recipient');
     });

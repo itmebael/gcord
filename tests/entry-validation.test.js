@@ -4,7 +4,7 @@ const vm = require('node:vm');
 
 const inputs = {};
 for (const prefix of ['manual', 'edit']) {
-  for (const [suffix, name] of [['Name', 'recipient'], ['Number', 'number'], ['Ref', 'ref']]) {
+  for (const [suffix, name] of [['Name', 'recipient'], ['Number', 'number'], ['Ref', 'ref'], ...(prefix === 'manual' ? [['Amount', 'amount']] : [])]) {
     const id = prefix === 'edit' && name === 'recipient' ? 'editRecipient' : prefix + suffix;
     const listeners = {};
     const errors = [];
@@ -26,6 +26,7 @@ vm.runInNewContext(fs.readFileSync('entry-validation.js', 'utf8'), {
     createElement: () => ({ style: {}, setAttribute() {} }) }
 });
 for (const input of Object.values(inputs)) {
+  if (input.name === 'amount') continue;
   const isName = input.name === 'recipient';
   let prevented = false;
   input.listeners.beforeinput({ inputType: 'insertText', data: isName ? '2' : 'a',
@@ -49,5 +50,27 @@ for (const input of Object.values(inputs)) {
   input.submits[0]({ preventDefault() { prevented = true; }, stopImmediatePropagation() {} });
   assert.equal(prevented, false);
   assert.equal(input.attrs['aria-invalid'], 'false');
+}
+const amount = inputs.manualAmount;
+for (const character of ['-', '+', 'e', 'a', ',', '.']) {
+  amount.value = '55.00';
+  amount.selectionStart = amount.selectionEnd = 5;
+  let blocked = false;
+  amount.listeners.beforeinput({ inputType: 'insertText', data: character, preventDefault() { blocked = true; } });
+  assert.equal(blocked, true, 'Block amount character: ' + character);
+}
+amount.selectionStart = 2;
+amount.selectionEnd = 3;
+let blocked = false;
+amount.listeners.beforeinput({ inputType: 'insertText', data: '.', preventDefault() { blocked = true; } });
+assert.equal(blocked, false, 'Allow replacing the existing decimal point');
+amount.value = '88980--55..25abc';
+amount.listeners.input({});
+assert.equal(amount.value, '8898055.25');
+for (const value of ['55.25', '55', '.50', '55.', '0', '.', '-55', '1e3', '55..25']) {
+  amount.value = value;
+  blocked = false;
+  amount.submits[0]({ preventDefault() { blocked = true; }, stopImmediatePropagation() {} });
+  assert.equal(blocked, !['55.25', '55', '.50', '55.'].includes(value), 'Validate amount before save: ' + value);
 }
 console.log('Entry validation: typing, paste, composition, messages and submission passed for Add and Edit.');

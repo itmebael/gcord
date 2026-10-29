@@ -58,4 +58,9 @@ byName('ref').input.value = values.ref;
 byName('amount').input.value = '0';
 assert.strictEqual(context.validatePayload(values, form), false);
 assert.strictEqual(messages.at(-1), 'Amount must be greater than zero.');
+for (const amount of ['88980--55.', '1e3', '+55', '55.2.5']) {
+  byName('amount').input.value = amount;
+  assert.strictEqual(context.validatePayload(values, form), false);
+  assert.ok(byName('amount').error.textContent.includes('single decimal point'));
+}
 console.log('Scan validation: PASS (filled invalid phone, formatted numbers, claimant, reference, amount)');
