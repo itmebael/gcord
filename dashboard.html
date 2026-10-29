@@ -1344,10 +1344,10 @@
     <h2 id="editClaimantTitle">Edit transaction</h2>
     <p id="editTransactionHelp">Update the transaction details below.</p>
     <div class="txn-edit-grid">
-      <label>Reference number<input id="editRef" name="ref" inputmode="numeric" pattern="[0-9]{1,32}" maxlength="32" required></label>
+      <label>Reference number<input id="editRef" name="ref" inputmode="numeric" pattern="[0-9]{13}" maxlength="13" required></label>
       <label>Recipient / GCash owner<input id="editRecipient" name="recipient" maxlength="160" required></label>
       <label>Claimant name<input id="editClaimantName" name="claimant" maxlength="160" autocomplete="name"></label>
-      <label>Recipient phone number<input id="editNumber" name="number" type="tel" maxlength="20" required></label>
+      <label>Recipient phone number<input id="editNumber" name="number" type="tel" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" required></label>
       <label>Amount (PHP)<input id="editAmount" name="amount" type="number" min="0.01" max="9999999999.99" step="0.01" required></label>
       <label>Transaction date<input id="editDate" name="date" type="date" required></label>
       <label>Transaction time<input id="editTime" name="time" type="time" step="1"></label>

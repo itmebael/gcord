@@ -38,7 +38,7 @@ for (const input of Object.values(inputs)) {
   assert.equal(input.value, isName ? 'María OConnorSantos J***' : '0012345', input.id + ' filters paste');
   assert.equal(input.errors[0].hidden, false);
   input.listeners.blur();
-  assert.equal(input.errors[0].hidden, true);
+  assert.equal(input.errors[0].hidden, isName);
   input.value = isName ? 'Owner9' : '123a';
   prevented = false;
   input.submits[0]({ preventDefault() { prevented = true; }, stopImmediatePropagation() {} });
@@ -46,12 +46,43 @@ for (const input of Object.values(inputs)) {
   assert.equal(input.attrs['aria-invalid'], 'true');
   input.listeners.compositionend();
   assert.equal(input.value, isName ? 'Owner' : '123');
+  if (!isName) input.value = input.name === 'number' ? '09123456789' : '0012345678901';
   prevented = false;
   input.submits[0]({ preventDefault() { prevented = true; }, stopImmediatePropagation() {} });
   assert.equal(prevented, false);
   assert.equal(input.attrs['aria-invalid'], 'false');
 }
 const amount = inputs.manualAmount;
+for (const input of Object.values(inputs).filter(input => ['number', 'ref'].includes(input.name))) {
+  const length = input.name === 'number' ? 11 : 13;
+  const full = '0' + '1'.repeat(length - 1);
+  assert.equal(input.attrs.maxlength, String(length));
+  for (const value of [full.slice(1), full, full + '2']) {
+    input.value = value;
+    let blocked = false;
+    input.submits[0]({ preventDefault() { blocked = true; }, stopImmediatePropagation() {} });
+    assert.equal(blocked, value.length !== length, input.id + ' enforces exact length');
+  }
+  input.value = full;
+  input.selectionStart = input.selectionEnd = length;
+  let blocked = false;
+  input.listeners.beforeinput({ inputType: 'insertText', data: '2', preventDefault() { blocked = true; } });
+  assert.equal(blocked, true, input.id + ' blocks extra digits');
+  input.selectionStart = length - 1;
+  blocked = false;
+  input.listeners.beforeinput({ inputType: 'insertText', data: '2', preventDefault() { blocked = true; } });
+  assert.equal(blocked, false, input.id + ' allows selection replacement');
+  input.value = full + '234';
+  input.listeners.input({});
+  assert.equal(input.value, full, input.id + ' caps pasted digits and preserves leading zero');
+  input.value = full.slice(1);
+  input.listeners.input({});
+  assert.equal(input.errors[0].hidden, false);
+  assert.ok(input.errors[0].textContent.includes('exactly ' + length));
+  input.value = full;
+  input.listeners.input({});
+  assert.equal(input.errors[0].hidden, true);
+}
 for (const input of Object.values(inputs).filter(input => input.name === 'recipient')) {
   for (const symbol of ['.', '-', "'", '’', '•', '·', '@', '1']) {
     let blocked = false;

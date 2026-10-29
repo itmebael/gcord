@@ -20,7 +20,7 @@ const fields = Object.entries(values).map(([name, value]) => {
     querySelector(selector) { return selector === 'input' ? input : this.error; },
     appendChild(error) { this.error = error; } };
 });
-const form = { id: 'manualForm', querySelectorAll: () => fields };
+const form = { id: 'resultForm', querySelectorAll: () => fields };
 const byName = name => fields.find(field => field.input.name === name);
 assert.strictEqual(context.validatePayload(values, form), false);
 assert.ok(byName('number').input.focused);
@@ -34,6 +34,7 @@ for (const number of ['+63 979 507 6921', '09795076921', '9795076921', '0979 507
   assert.strictEqual(byName('number').input.value, '09795076921');
   assert.strictEqual(values.number, '09795076921', 'Save the normalized value');
 }
+form.id = 'manualForm';
 byName('claimant').input.value = '';
 assert.strictEqual(context.validatePayload(values, form), false);
 assert.strictEqual(messages.at(-1), 'Enter Claimed by (customer name).');
@@ -42,6 +43,18 @@ byName('ref').input.value = '123';
 assert.strictEqual(context.validatePayload(values, form), false);
 assert.ok(messages.at(-1).includes('Reference Number'));
 byName('ref').input.value = values.ref;
+for (const ref of ['123456789012', '12345678901234']) {
+  byName('ref').input.value = ref;
+  assert.strictEqual(context.validatePayload(values, form), false);
+  assert.ok(byName('ref').error.textContent.includes('exactly 13'));
+}
+byName('ref').input.value = values.ref;
+for (const number of ['0912345678', '091234567890', '+639123456789', '09123a56789']) {
+  byName('number').input.value = number;
+  assert.strictEqual(context.validatePayload(values, form), false);
+  assert.ok(byName('number').error.textContent.includes('exactly 11'));
+}
+byName('number').input.value = '09123456789';
 for (const recipient of ['123456', 'MARIA2', 'Owner@Name', '***', 'Maria Santos.', 'Maria-Santos', "O'Connor", 'JE\u2022\u2022O D']) {
   byName('recipient').input.value = recipient;
   assert.strictEqual(context.validatePayload(values, form), false);

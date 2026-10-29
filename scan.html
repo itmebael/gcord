@@ -483,7 +483,7 @@
                 <div class="form-grid two">
                   <div class="field">
                     <label for="manualNumber">GCash / Phone Number</label>
-                    <input id="manualNumber" name="number" type="tel" placeholder="09171234567" required />
+                    <input id="manualNumber" name="number" type="tel" inputmode="numeric" maxlength="11" pattern="[0-9]{11}" placeholder="09171234567" required />
                   </div>
                   <div class="field">
                     <label for="manualAmount">Amount</label>
@@ -492,7 +492,7 @@
                 </div>
                 <div class="field">
                   <label for="manualRef">Reference Number</label>
-                  <input id="manualRef" name="ref" type="text" inputmode="numeric" placeholder="13-digit GCash ref no." required />
+                  <input id="manualRef" name="ref" type="text" inputmode="numeric" maxlength="13" pattern="[0-9]{13}" placeholder="13-digit GCash ref no." required />
                 </div>
                 <div class="form-grid two">
                   <div class="field">
@@ -866,7 +866,7 @@
       if (input.readOnly && !input.name) return;
       var value = String(input.value || '').trim();
       var optionalReceiptTime = input.name === 'time' && form.id === 'resultForm';
-      if (input.name === 'number' && value) {
+      if (input.name === 'number' && value && form.id !== 'manualForm') {
         value = value.replace(/\s+/g, '');
         var normalized = GcordTransactions.normalizeNumber(value);
         if (/^09\d{9}$/.test(normalized) && /^[+\d()-]+$/.test(value)) value = normalized;
@@ -879,6 +879,7 @@
       if (value && input.name === 'recipient' && form.id === 'manualForm' && (!/^[\p{L}\p{M} *]+$/u.test(value) || !/\p{L}/u.test(value))) message = 'Owner name must contain letters, spaces and asterisks (*) only.';
       if (value && input.name === 'ref' && GcordTransactions.normalizeRef(value).length < 13) message = 'Reference Number must contain at least 13 digits. Check it against the receipt.';
       if (value && input.name === 'ref' && form.id === 'manualForm' && !/^[0-9]+$/.test(value)) message = 'Reference Number must contain digits only (0–9).';
+      if (value && input.name === 'ref' && form.id === 'manualForm' && /^[0-9]+$/.test(value) && value.length !== 13) message = 'Reference Number must contain exactly 13 digits.';
       if (value && input.name === 'number' && !/^09\d{9}$/.test(value)) {
         var digits = value.replace(/\D/g, '');
         message = /^\+?63/.test(value)
@@ -886,6 +887,7 @@
           : 'Spaces removed. Enter an 11-digit GCash number starting with 09, or +63 followed by 10 digits.';
       }
       if (value && input.name === 'amount' && !(Number(value) > 0)) message = 'Amount must be greater than zero.';
+      if (value && input.name === 'number' && form.id === 'manualForm' && !/^[0-9]{11}$/.test(value)) message = 'Phone number must contain exactly 11 digits (0–9).';
       if (value && input.name === 'amount' && !/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(value)) message = 'Amount must contain digits and a single decimal point only. Dashes are not allowed.';
       var invalid = !!message;
       field.classList.toggle('invalid', invalid);
