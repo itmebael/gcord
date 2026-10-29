@@ -11,7 +11,7 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '../transactions.js'), 'utf
 vm.runInContext(source.slice(source.indexOf('  function validatePayload('), source.indexOf('  async function savePayload(')), context);
 
 const values = { recipient: 'JE\u2022\u2022O D.', claimant: 'Test Customer', number: '+63 979 507 692',
-  amount: '150.00', ref: '6028 871 884223', date: '2025-05-20', time: '4:01 PM' };
+  amount: '150.00', ref: '6028871884223', date: '2025-05-20', time: '4:01 PM' };
 const fields = Object.entries(values).map(([name, value]) => {
   const attributes = {};
   const input = { name, value, id: name, focus() { this.focused = true; },
@@ -20,7 +20,7 @@ const fields = Object.entries(values).map(([name, value]) => {
     querySelector(selector) { return selector === 'input' ? input : this.error; },
     appendChild(error) { this.error = error; } };
 });
-const form = { querySelectorAll: () => fields };
+const form = { id: 'manualForm', querySelectorAll: () => fields };
 const byName = name => fields.find(field => field.input.name === name);
 assert.strictEqual(context.validatePayload(values, form), false);
 assert.ok(byName('number').input.focused);
@@ -41,6 +41,19 @@ byName('claimant').input.value = 'Test Customer';
 byName('ref').input.value = '123';
 assert.strictEqual(context.validatePayload(values, form), false);
 assert.ok(messages.at(-1).includes('Reference Number'));
+byName('ref').input.value = values.ref;
+for (const recipient of ['123456', 'MARIA2', 'Owner@Name', '***']) {
+  byName('recipient').input.value = recipient;
+  assert.strictEqual(context.validatePayload(values, form), false);
+  assert.ok(byName('recipient').error.textContent.includes('Owner name'));
+}
+for (const recipient of ['María O’Connor-Santos Jr.', 'JE\u2022\u2022O D.', 'J*** S**']) {
+  byName('recipient').input.value = recipient;
+  assert.strictEqual(context.validatePayload(values, form), true);
+}
+byName('ref').input.value = '6028871884223abc';
+assert.strictEqual(context.validatePayload(values, form), false);
+assert.ok(byName('ref').error.textContent.includes('digits only'));
 byName('ref').input.value = values.ref;
 byName('amount').input.value = '0';
 assert.strictEqual(context.validatePayload(values, form), false);

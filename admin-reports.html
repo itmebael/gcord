@@ -255,6 +255,18 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
+  button.stat-card {
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  button.stat-card:focus-visible,
+  button.stat-card[aria-pressed="true"] {
+    outline: 3px solid var(--primary, #6200ee);
+    outline-offset: 2px;
+  }
   .stat-card strong {
     display: block;
     margin-top: 10px;
@@ -618,8 +630,8 @@
 
       <section class="stats" aria-label="Summary">
         <article class="stat-card"><span>Total Records</span><strong id="statTotal">0</strong></article>
-        <article class="stat-card"><span>Verified</span><strong id="statVerified">0</strong></article>
-        <article class="stat-card"><span>Duplicates</span><strong id="statDuplicate">0</strong></article>
+        <button type="button" class="stat-card" data-report-type="transactions" aria-pressed="false" aria-label="Filter verified transactions"><span>Verified</span><strong id="statVerified">0</strong></button>
+        <button type="button" class="stat-card" data-report-type="duplicates" aria-pressed="false" aria-label="Filter duplicate transactions"><span>Duplicates</span><strong id="statDuplicate">0</strong></button>
         <article class="stat-card"><span>Total Cash-Out</span><strong id="statCashOut">₱0.00</strong></article>
       </section>
 
@@ -1086,11 +1098,26 @@
     closeDownloadConfirm();
   }
 
+  var statFilters = document.querySelectorAll('[data-report-type]');
+
+  function selectReportType(type) {
+    state.type = type;
+    setActive(typeChips, 'data-type', type);
+    statFilters.forEach(function (card) {
+      card.setAttribute('aria-pressed', String(card.getAttribute('data-report-type') === type));
+    });
+    loadReport();
+  }
+
+  statFilters.forEach(function (card) {
+    card.addEventListener('click', function () {
+      selectReportType(card.getAttribute('data-report-type'));
+    });
+  });
+
   typeChips.forEach(function (chip) {
     chip.addEventListener('click', function () {
-      state.type = chip.getAttribute('data-type');
-      setActive(typeChips, 'data-type', state.type);
-      loadReport();
+      selectReportType(chip.getAttribute('data-type'));
     });
   });
 

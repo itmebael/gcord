@@ -577,6 +577,7 @@
 <script src="sidebar.js"></script>
 <script src="scanner-ocr.js"></script>
 <script src="scanner-auto-capture.js"></script>
+<script src="entry-validation.js"></script>
 <script>
 (function () {
   if (window.location.protocol === 'file:') return;
@@ -874,7 +875,9 @@
       }
       var message = !value && !optionalReceiptTime ? 'Enter ' + (labels[input.name] || 'this field') + '.' : '';
       if (value && input.name === 'claimant' && !/^[\p{L}\p{M} ]+$/u.test(value)) message = 'Claimant name must contain letters and spaces only.';
+      if (value && input.name === 'recipient' && (!/^[\p{L}\p{M} .’'\-\u2010\u2011*•·]+$/u.test(value) || !/\p{L}/u.test(value))) message = 'Owner name must contain letters and valid name characters only. Numbers are not allowed.';
       if (value && input.name === 'ref' && GcordTransactions.normalizeRef(value).length < 13) message = 'Reference Number must contain at least 13 digits. Check it against the receipt.';
+      if (value && input.name === 'ref' && form.id === 'manualForm' && !/^[0-9]+$/.test(value)) message = 'Reference Number must contain digits only (0–9).';
       if (value && input.name === 'number' && !/^09\d{9}$/.test(value)) {
         var digits = value.replace(/\D/g, '');
         message = /^\+?63/.test(value)
