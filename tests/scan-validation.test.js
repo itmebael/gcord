@@ -10,7 +10,7 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../transactions.js'), 'utf8'), context);
 vm.runInContext(source.slice(source.indexOf('  function validatePayload('), source.indexOf('  async function savePayload(')), context);
 
-const values = { recipient: 'JE\u2022\u2022O D.', claimant: 'Test Customer', number: '+63 979 507 692',
+const values = { recipient: 'JE**O D', claimant: 'Test Customer', number: '+63 979 507 692',
   amount: '150.00', ref: '6028871884223', date: '2025-05-20', time: '4:01 PM' };
 const fields = Object.entries(values).map(([name, value]) => {
   const attributes = {};
@@ -42,12 +42,12 @@ byName('ref').input.value = '123';
 assert.strictEqual(context.validatePayload(values, form), false);
 assert.ok(messages.at(-1).includes('Reference Number'));
 byName('ref').input.value = values.ref;
-for (const recipient of ['123456', 'MARIA2', 'Owner@Name', '***']) {
+for (const recipient of ['123456', 'MARIA2', 'Owner@Name', '***', 'Maria Santos.', 'Maria-Santos', "O'Connor", 'JE\u2022\u2022O D']) {
   byName('recipient').input.value = recipient;
   assert.strictEqual(context.validatePayload(values, form), false);
   assert.ok(byName('recipient').error.textContent.includes('Owner name'));
 }
-for (const recipient of ['María O’Connor-Santos Jr.', 'JE\u2022\u2022O D.', 'J*** S**']) {
+for (const recipient of ['María Santos', 'JE**O D', 'J*** S**']) {
   byName('recipient').input.value = recipient;
   assert.strictEqual(context.validatePayload(values, form), true);
 }

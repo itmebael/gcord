@@ -1,7 +1,7 @@
 (function () {
   'use strict';
-  var nameCharacters = /[^\p{L}\p{M} .’'\-\u2010\u2011*•·]/gu;
-  var validName = /^[\p{L}\p{M} .’'\-\u2010\u2011*•·]+$/u;
+  var nameCharacters = /[^\p{L}\p{M} *]/gu;
+  var validName = /^[\p{L}\p{M} *]+$/u;
 
   function bind(input, isName) {
     var isAmount = input.name === 'amount';
@@ -24,7 +24,7 @@
         return Number.isFinite(Number(value)) && Number(value) > 0 ? '' : 'Amount must be greater than zero.';
       }
       if (!value.trim()) return 'Enter ' + (isName ? 'the owner name.' : input.name === 'ref' ? 'the reference number.' : 'the phone number.');
-      if (isName && (!validName.test(value) || !/\p{L}/u.test(value))) return 'Owner name must contain letters; spaces, apostrophes, periods, hyphens and name masks are allowed. Numbers are not allowed.';
+      if (isName && (!validName.test(value) || !/\p{L}/u.test(value))) return 'Owner name must contain letters, spaces and asterisks (*) only.';
       if (!isName && !/^[0-9]+$/.test(value)) return (input.name === 'ref' ? 'Reference number' : 'Phone number') + ' must contain digits only (0–9).';
       return '';
     }
@@ -50,7 +50,7 @@
         : event.data;
       if (filter(proposed) !== proposed) {
         event.preventDefault();
-        show(isAmount ? amountHint : isName ? 'Numbers and unsupported symbols are not allowed in the owner name.' : 'Only digits (0–9) are allowed.');
+        show(isAmount ? amountHint : isName ? 'Only letters, spaces and asterisks (*) are allowed in the owner name.' : 'Only digits (0–9) are allowed.');
       }
     });
     function clean() {
@@ -59,7 +59,7 @@
       var end = input.selectionEnd;
       input.value = filter(original);
       if (original !== input.value && start !== null && end !== null) input.setSelectionRange(filter(original.slice(0, start)).length, filter(original.slice(0, end)).length);
-      show(original !== input.value ? (isAmount ? 'Invalid characters removed. ' + amountHint : isName ? 'Invalid characters removed. Owner names cannot contain numbers.' : 'Invalid characters removed. Only digits (0–9) are allowed.') : message(input.value));
+      show(original !== input.value ? (isAmount ? 'Invalid characters removed. ' + amountHint : isName ? 'Invalid characters removed. Only letters, spaces and asterisks (*) are allowed.' : 'Invalid characters removed. Only digits (0–9) are allowed.') : message(input.value));
     }
     input.addEventListener('input', function (event) { if (!event.isComposing) clean(); });
     input.addEventListener('compositionend', clean);

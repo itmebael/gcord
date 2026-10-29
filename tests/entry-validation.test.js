@@ -35,7 +35,7 @@ for (const input of Object.values(inputs)) {
   assert.equal(input.errors[0].hidden, false);
   input.value = isName ? 'María2 O’Connor-Santos J***' : '001a23-45';
   input.listeners.input({});
-  assert.equal(input.value, isName ? 'María O’Connor-Santos J***' : '0012345', input.id + ' filters paste');
+  assert.equal(input.value, isName ? 'María OConnorSantos J***' : '0012345', input.id + ' filters paste');
   assert.equal(input.errors[0].hidden, false);
   input.listeners.blur();
   assert.equal(input.errors[0].hidden, true);
@@ -52,6 +52,16 @@ for (const input of Object.values(inputs)) {
   assert.equal(input.attrs['aria-invalid'], 'false');
 }
 const amount = inputs.manualAmount;
+for (const input of Object.values(inputs).filter(input => input.name === 'recipient')) {
+  for (const symbol of ['.', '-', "'", '’', '•', '·', '@', '1']) {
+    let blocked = false;
+    input.listeners.beforeinput({ inputType: 'insertText', data: symbol, preventDefault() { blocked = true; } });
+    assert.equal(blocked, true, input.id + ' blocks ' + symbol);
+  }
+  let blocked = false;
+  input.listeners.beforeinput({ inputType: 'insertText', data: '*', preventDefault() { blocked = true; } });
+  assert.equal(blocked, false, input.id + ' accepts asterisks');
+}
 for (const character of ['-', '+', 'e', 'a', ',', '.']) {
   amount.value = '55.00';
   amount.selectionStart = amount.selectionEnd = 5;
