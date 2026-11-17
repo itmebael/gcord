@@ -549,8 +549,12 @@
   @media (max-width: 900px) { .panels { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 520px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat-card { padding: 15px; border-radius: 18px; } .panels .panel, .top-users { padding: 15px; } }
   @media (max-width: 360px) { .stats { grid-template-columns: minmax(0, 1fr); } }
+.panels {grid-template-columns:minmax(0,1fr);}
 </style>
   <link rel="stylesheet" href="responsive.css" />
+<link rel="stylesheet" href="dashboard-statistics.css" />
+<script src="record-pagination.js" defer></script>
+<script src="operational-settings.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -562,7 +566,7 @@
     <div class="page">
       <div class="page-banner">
         <h1 id="adminDashTitle">Admin Dashboard</h1>
-        <p style="position:relative;z-index:1;margin-top:8px;color:#E0EAFF;font-size:13px;">Monitor staff activity, transaction health, and system performance.</p>
+        <p style="position:relative;z-index:1;margin-top:8px;color:#E0EAFF;font-size:13px;">Account totals and transaction performance at a glance.</p>
       </div>
 
       <div class="content-grid">
@@ -628,30 +632,13 @@
             <small class="stat-note">Verified Transactions</small>
             <div class="stat-bar" aria-hidden="true"><span id="dashVerifiedBar" style="width:0%"></span></div>
           </article>
+          <article class="stat-card"><div class="stat-head"><span class="stat-label">Verification Rate</span></div><strong class="stat-value" id="dashRate">0%</strong><small class="stat-note">Verified / all active transactions</small></article>
         </section>
 
-        <section class="panels">
-          <article class="panel">
-            <div class="panel-heading"><div class="panel-title">Transaction Trends</div><span class="panel-caption">Last 7 days</span></div>
-            <div class="chart-wrap">
-              <div class="bars" id="trendBars" aria-label="Transaction trends bar chart"></div>
-              <p id="trendSummary" style="margin:10px 0 0;text-align:center;color:#58738E;font-size:10px;">Loading transaction data...</p>
-            </div>
-          </article>
 
-          <article class="panel">
-            <div class="panel-heading"><div class="panel-title">Recent System Activities</div><span class="panel-caption">Activity log</span></div>
-            <div class="activity-list" id="recentActivities">
-              <div class="activity-item"><p>Loading activities…</p><time></time></div>
-            </div>
-          </article>
-        </section>
       </div>
 
-      <section class="panel top-users" aria-label="Top 5 users by transaction records">
-        <div class="panel-title">Top 5 Users — Highest Transaction Records</div>
-        <div class="top-users-list" id="topUsersList">Loading…</div>
-      </section>
+
     </div>
   </main>
 </div>
@@ -672,47 +659,6 @@
     titleEl.textContent = 'Admin Dashboard';
   }
 
-  function peso(n) {
-    return '₱' + Number(n || 0).toLocaleString('en-PH');
-  }
-
-  function formatLogTime(iso) {
-    if (!iso) return '';
-    var d = GcordAPI.parseDatabaseTimestamp(iso);
-    if (isNaN(d.getTime())) return iso;
-    return d.toLocaleString('en-US', {
-      timeZone: 'Asia/Manila',
-      month: '2-digit', day: '2-digit', year: 'numeric',
-      hour: 'numeric', minute: '2-digit'
-    }) + ' PHT';
-  }
-
-  function renderTopUsers(users) {
-    var list = document.getElementById('topUsersList');
-    if (!users.length) {
-      list.innerHTML = '<div style="color:#64748B;font-weight:600;padding:8px;">No transaction records yet.</div>';
-      return;
-    }
-    var maxCount = users[0].count || 1;
-    list.innerHTML = users.map(function (user, index) {
-      var rank = index + 1;
-      var pct = Math.max(8, Math.round((user.count / maxCount) * 100));
-      return '' +
-        '<article class="top-user-row rank-' + rank + '">' +
-          '<div class="rank-badge">#' + rank + '</div>' +
-          '<div class="top-user-meta">' +
-            '<strong>' + (user.name || 'Unknown') + '</strong>' +
-            '<span>' + user.role + ' · ' + peso(user.amount) + ' total cash-out</span>' +
-            '<div class="progress-line" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
-          '</div>' +
-          '<div class="top-user-stats">' +
-            '<strong>' + Number(user.count).toLocaleString() + '</strong>' +
-            '<span>Transactions</span>' +
-          '</div>' +
-        '</article>';
-    }).join('');
-  }
-
   async function loadDashboard() {
     try {
       var data = await GcordAPI.getDashboardSummary();
@@ -722,6 +668,8 @@
       document.getElementById('dashVerified').textContent = Number(data.verifiedTransactions).toLocaleString();
       document.getElementById('dashDup').textContent = String(data.duplicateBlocked);
 
+      document.getElementById('dashRate').textContent = (data.totalTransactions ? data.verifiedTransactions / data.totalTransactions * 100 : 0).toFixed(1) + '%';
+      document.querySelectorAll('.stat-value').forEach(function (el) { el.removeAttribute('aria-busy'); });
       var txPct = data.totalTransactions ? 100 : 0;
       var dupPct = data.totalTransactions
         ? Math.round((data.duplicateBlocked / data.totalTransactions) * 100)
@@ -730,80 +678,17 @@
       document.getElementById('dashDupBar').style.width = dupPct + '%';
       document.getElementById('dashVerifiedBar').style.width = (data.totalTransactions ? Math.round(data.verifiedTransactions / data.totalTransactions * 100) : 0) + '%';
 
-      var today = new Date();
-      today.setHours(0, 0, 0, 0);
-      function localDateKey(date) {
-        return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
-      }
-      var trendDays = Array.from({ length: 7 }, function (_, index) {
-        var date = new Date(today);
-        date.setDate(date.getDate() - 6 + index);
-        return { date: date, key: localDateKey(date), count: 0 };
-      });
-      (data.transactions || []).forEach(function (tx) {
-        var day = trendDays.find(function (entry) { return entry.key === tx.txnDate; });
-        if (day) day.count += 1;
-      });
-      var maxTrend = Math.max(1, ...trendDays.map(function (day) { return day.count; }));
-      document.getElementById('trendBars').innerHTML = trendDays.map(function (day) {
-        var label = day.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        var height = Math.max(5, day.count / maxTrend * 100);
-        return '<div class="bar-item" title="' + label + ': ' + day.count + ' transaction' + (day.count === 1 ? '' : 's') + '">' +
-          '<strong class="bar-value">' + day.count + '</strong>' +
-          '<span style="height:' + height + '%"></span>' +
-          '<time class="bar-date" datetime="' + day.key + '">' + label + '</time>' +
-        '</div>';
-      }).join('');
-      var trendTotal = trendDays.reduce(function (total, day) { return total + day.count; }, 0);
-      document.getElementById('trendSummary').textContent = trendTotal
-        ? trendTotal.toLocaleString() + ' transaction' + (trendTotal === 1 ? '' : 's') + ' - Last 7 days'
-        : 'No transactions recorded in the last 7 days';
-
     } catch (err) {
-      var message = document.getElementById('trendSummary');
-      message.setAttribute('role', 'alert');
-      message.textContent = 'Failed to load dashboard statistics: ' + (err.message || String(err));
+      document.querySelectorAll('.stat-value').forEach(function (el) { el.textContent = '\u2014'; el.removeAttribute('aria-busy'); });
+      var message=document.getElementById('dashboardStatus');
+      if(!message){message=document.createElement('p');message.id='dashboardStatus';message.setAttribute('role','alert');document.querySelector('main').prepend(message);}
+      message.textContent='Failed to load dashboard statistics: '+err.message;
     }
   }
 
-  async function loadActivities() {
-    var activities = document.getElementById('recentActivities');
-    try {
-      var logs = await GcordAPI.listSystemLogs();
-      if (!logs.length) {
-        activities.innerHTML = '<div class="activity-item"><p>No recent activities.</p><time></time></div>';
-      } else {
-        activities.textContent = '';
-        logs.slice(0, 5).forEach(function (log) {
-          var item = document.createElement('div');
-          item.className = 'activity-item';
-          var description = document.createElement('p');
-          description.textContent = log.message || log.action_code;
-          var time = document.createElement('time');
-          time.textContent = formatLogTime(log.created_at);
-          item.appendChild(description);
-          item.appendChild(time);
-          activities.appendChild(item);
-        });
-      }
-    } catch (err) {
-      activities.setAttribute('role', 'alert');
-      activities.textContent = 'Failed to load activities: ' + (err.message || String(err));
-    }
-  }
-
-  async function loadTopUsers() {
-    try {
-      renderTopUsers(await GcordAPI.getTopUsers(5));
-    } catch (err) {
-      var msg = err.message || String(err);
-      document.getElementById('topUsersList').textContent = 'Failed to load top users: ' + msg;
-    }
-  }
-
+  document.querySelectorAll('.stat-value').forEach(function (el) { el.textContent = '\u2014'; el.setAttribute('aria-busy', 'true'); });
   loadDashboard();
-  loadActivities();
-  loadTopUsers();
+
 })();
 </script>
 </body>

@@ -239,7 +239,7 @@
   }
   .transaction-row {
     display: grid;
-    grid-template-columns: minmax(100px, 1.1fr) minmax(120px, 1fr) minmax(92px, .9fr) minmax(92px, .8fr) minmax(90px, .8fr) minmax(90px, .8fr) minmax(78px, .7fr) minmax(86px, .75fr);
+    grid-template-columns: minmax(100px, 1.1fr) minmax(120px, 1fr) minmax(92px, .9fr) minmax(92px, .8fr) minmax(90px, .8fr) minmax(90px, .8fr) minmax(100px, .8fr) minmax(78px, .7fr) minmax(110px, .85fr);
     align-items: center;
     min-height: 70px;
     padding: 10px 12px;
@@ -748,9 +748,12 @@
   }
 </style>
 <link rel="stylesheet" href="staff-dashboard.css" />
+<link rel="stylesheet" href="dashboard-statistics.css" />
 <link rel="stylesheet" href="staff-glass.css" />
 <link rel="stylesheet" href="staff-pages.css" />
   <link rel="stylesheet" href="responsive.css" />
+<script src="form-validation.js" defer></script>
+<script src="record-pagination.js" defer></script>
 </head>
 <body class="staff-ui">
 <div class="app">
@@ -760,7 +763,6 @@
     <header class="topbar staff-topbar">
       <span class="welcome" id="topbarTitle">Welcome back!</span>
       <div class="top-icons">
-        <a class="staff-icon-button" id="notificationBell" href="notification.html" aria-label="Open notifications"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></a>
         <a class="staff-profile-link" href="profile.html" aria-label="Your profile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-8 14-8 14 0"/></svg></a>
       </div>
     </header>
@@ -775,40 +777,10 @@
           <article class="stat-card"><span>DUPLICATES BLOCKED</span><strong id="overviewDuplicate">0</strong><div class="staff-meter danger"><i id="staffDuplicateBar"></i></div><small>Flagged for review</small></article>
           <article class="stat-card"><div class="staff-stat-heading"><i class="staff-stat-icon" aria-hidden="true">&#10003;</i><span>SUCCESSFULLY VERIFIED</span></div><strong id="overviewVerified">0</strong><small>Verified transactions</small></article>
           <article class="stat-card"><div class="staff-stat-heading"><i class="staff-stat-icon cash" aria-hidden="true">&#8369;</i><span>TOTAL CASH-OUT</span></div><strong id="overviewCashOut">&#8369;0.00</strong><small>From verified transactions</small></article>
+          <article class="stat-card"><span>VERIFICATION RATE</span><strong id="overviewRate">0%</strong><small>Verified / all active transactions</small></article>
+          <article class="stat-card"><span>AVERAGE CASH-OUT</span><strong id="overviewAverage">&#8369;0.00</strong><small>Average per verified transaction</small></article>
         </section>
-        <div class="staff-panels">
-          <section class="panel staff-trends">
-            <div class="staff-panel-heading"><h2>Transaction Trends</h2><span>Last 7 days</span></div>
-            <div class="staff-chart-surface">
-              <div class="staff-legend"><span><i></i>Verified</span><span><i class="danger"></i>Duplicate</span></div>
-              <div id="staffTrendBars" class="staff-trend-bars" role="img" aria-label="Loading transaction trends"></div>
-              <p id="staffChartNote" class="staff-chart-note">Loading transactions...</p>
-            </div>
-          </section>
-          <section class="panel staff-activity">
-            <div class="staff-panel-heading"><h2>Recent Activity</h2><a href="#transactions">View all &rarr;</a></div>
-            <div id="staffRecentActivity" class="staff-activity-list" aria-live="polite"><p class="staff-empty">Loading activity...</p></div>
-          </section>
-        </div>
       </div>
-      <div class="notification-wrap">
-        <div class="section-label">Notification</div>
-        <div class="notification-panel">
-          <div class="notif-head">
-            <strong><svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5a7 7 0 0 0-14 0v5l-2 2v1h18v-1l-2-2z"/></svg>Notifications</strong>
-            <button class="close" aria-label="Close notifications"><svg width="18" height="18" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
-            <p>Stay updated with your transaction activities.</p>
-          </div>
-          <div class="filter"><div class="pill">All</div><button type="button" class="clear-notifications" id="dashClearNotifs">Clear all</button></div>
-          <div class="day">Today</div>
-          <div class="notif-list" id="dashNotifList">
-            <article class="notif-card info">
-              <div><strong>Loading notifications…</strong></div>
-            </article>
-          </div>
-        </div>
-      </div>
-
     </section>
 
     <section class="transaction-view view" data-view="transactions">
@@ -823,7 +795,7 @@
           <button type="button" class="transaction-stat active" data-transaction-category="all" aria-pressed="true"><span>TOTAL TRANSACTIONS</span><strong id="statTotal">0</strong></button>
           <button type="button" class="transaction-stat" data-transaction-category="verified" aria-pressed="false"><span>VERIFIED</span><strong id="statVerified">0</strong></button>
           <button type="button" class="transaction-stat" data-transaction-category="duplicate" aria-pressed="false"><span>DUPLICATE BLOCKED</span><strong id="statDuplicate">0</strong></button>
-          <button type="button" class="transaction-stat deleted" data-transaction-category="deleted" aria-pressed="false"><span>DELETED TRANSACTIONS</span><strong id="statDeleted">0</strong></button>
+          <button type="button" class="transaction-stat deleted" data-transaction-category="deleted" aria-pressed="false"><span>ARCHIVED TRANSACTIONS</span><strong id="statDeleted">0</strong></button>
           <div class="transaction-stat"><span>TOTAL CASH-OUT</span><strong id="statCashOut">₱0.00</strong></div>
         </div>
 
@@ -848,7 +820,7 @@
             <div>Time</div>
             <div>Amount</div>
             <div>Status</div>
-            <div>View Details</div>
+            <div>Date Claimed</div><div>View Details</div>
             <div>Actions</div>
           </div>
         </div>
@@ -898,10 +870,32 @@
     document.getElementById('transactionSubtitle').textContent = 'Review transactions recorded by all users, or filter by a specific user.';
   }
 
+  let transactionPage = 1;
+  let transactionFilterKey = '';
+  const transactionControls = document.createElement('div');
+  transactionControls.className = 'transaction-toolbar';
+  transactionControls.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;padding:16px;align-items:center';
+  transactionControls.innerHTML = '<label>Transaction date <input type="date" id="transactionDateFilter"></label><label>Transaction month <input type="month" id="transactionMonthFilter"></label><button type="button" id="transactionFilterReset">Reset filters</button><button type="button" id="transactionPrevious">Previous</button><span id="transactionPageLabel" aria-live="polite"></span><button type="button" id="transactionNext">Next</button>';
+  transactionTable.before(transactionControls);
+  ['transactionDateFilter', 'transactionMonthFilter'].forEach(id => document.getElementById(id).addEventListener('change', applyTransactionFilters));
+  document.getElementById('transactionFilterReset').addEventListener('click', () => {
+    ['transactionDateFilter', 'transactionMonthFilter'].forEach(id => document.getElementById(id).value = '');
+    if (transactionSearch) transactionSearch.value = '';
+    if (transactionUserFilter) transactionUserFilter.value = 'all';
+    applyTransactionFilters();
+  });
+  document.getElementById('transactionPrevious').addEventListener('click', () => { transactionPage--; applyTransactionFilters(); });
+  document.getElementById('transactionNext').addEventListener('click', () => { transactionPage++; applyTransactionFilters(); });
   function applyTransactionFilters() {
     const query = transactionSearch ? transactionSearch.value.trim().toLowerCase() : '';
     const userId = isAdminUser && transactionUserFilter ? transactionUserFilter.value : 'all';
+    const date = document.getElementById('transactionDateFilter').value;
+    const month = document.getElementById('transactionMonthFilter').value;
+    const key = JSON.stringify([query, userId, transactionCategory, date, month]);
+    if (key !== transactionFilterKey) transactionPage = 1;
+    transactionFilterKey = key;
     let shown = 0;
+    const matchingRows = [];
     transactionTable.querySelector('.transaction-empty')?.remove();
     transactionTable.querySelectorAll('.transaction-row:not(.head)').forEach((row) => {
       const matchesSearch = !query || (row.dataset.search || '').includes(query);
@@ -909,13 +903,21 @@
       const matchesCategory = transactionCategory === 'deleted'
         ? row.dataset.deleted === 'true'
         : row.dataset.deleted !== 'true' && (transactionCategory === 'all' || row.dataset.status === transactionCategory);
-      row.hidden = !matchesSearch || !matchesUser || !matchesCategory;
-      if (!row.hidden) shown += 1;
+      row.hidden = true;
+      const matchesDate = (!date || row.dataset.txnDate === date) && (!month || (row.dataset.txnDate || '').slice(0,7) === month);
+      if (matchesSearch && matchesUser && matchesCategory && matchesDate) matchingRows.push(row);
     });
+    shown = matchingRows.length;
+    const pages = Math.max(1, Math.ceil(shown / 10));
+    transactionPage = Math.max(1, Math.min(transactionPage, pages));
+    matchingRows.slice((transactionPage - 1) * 10, transactionPage * 10).forEach(row => { row.hidden = false; });
+    document.getElementById('transactionPageLabel').textContent = 'Page ' + transactionPage + ' of ' + pages;
+    document.getElementById('transactionPrevious').disabled = transactionPage === 1;
+    document.getElementById('transactionNext').disabled = transactionPage === pages;
     const countLabel = document.getElementById('transactionCountLabel');
     if (countLabel) countLabel.textContent = shown + (shown === 1 ? ' transaction' : ' transactions');
     const title = document.getElementById('transactionTableTitle');
-    if (title) title.textContent = ({ all: 'All Transactions', verified: 'Verified Transactions', duplicate: 'Duplicate Transactions', deleted: 'Deleted Transactions' })[transactionCategory];
+    if (title) title.textContent = ({ all: 'All Transactions', verified: 'Verified Transactions', duplicate: 'Duplicate Transactions', deleted: 'Archived Transactions' })[transactionCategory];
     document.querySelectorAll('[data-transaction-category]').forEach((card) => {
       const active = card.dataset.transactionCategory === transactionCategory;
       card.classList.toggle('active', active);
@@ -927,7 +929,7 @@
       empty.style.minWidth = '0'; empty.style.gridTemplateColumns = '1fr';
       empty.textContent = query || (isAdminUser && userId !== 'all')
         ? 'No transactions match your search and filters.'
-        : transactionCategory === 'deleted' ? 'No deleted transactions.' : 'No transactions in this category.';
+        : transactionCategory === 'deleted' ? 'No archived transactions.' : 'No transactions in this category.';
       transactionTable.appendChild(empty);
     }
   }
@@ -971,21 +973,15 @@
     if (topbarTitle) topbarTitle.textContent = transactionTitles[viewName] || transactionTitles.dashboard;
   }
 
+  document.addEventListener('submit', async (event) => {
+    if (event.target.id !== 'claimDateForm') return;
+    event.preventDefault();const form = event.target, button = form.querySelector('[type=submit]');if(button.disabled || !form.reportValidity())return;button.disabled=true;
+    try {const result = await GcordAPI.client().rpc('app_set_claim_date',{p_transaction_id:form.dataset.transactionId,p_date:document.getElementById('claimDateInput').value});if(result.error)throw result.error;document.getElementById('claimDateError').textContent='Date Claimed saved.';document.getElementById('detailDateClaimed').textContent=document.getElementById('claimDateInput').value;await renderTransactions();}catch(error){document.getElementById('claimDateError').textContent=error.message;}finally{button.disabled=false;}
+  });
   function formatDeletedAt(value) {
     if (!value) return 'Not Available';
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? 'Not Available' : date.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' });
-  }
-
-  function showNotifications(event) {
-    if (event) event.preventDefault();
-    showView('dashboard');
-    document.body.classList.add('notifications-open');
-  }
-
-  function hideNotifications(event) {
-    if (event) event.preventDefault();
-    document.body.classList.remove('notifications-open');
   }
 
   async function renderTransactions() {
@@ -1021,6 +1017,12 @@
         row.dataset.userId = String(tx.createdBy || '');
         row.dataset.transactionId = String(tx.id);
         row.dataset.deleted = String(!!tx.isDeleted);
+        row.dataset.txnDate = tx.txnDate || "";
+        row.dataset.dateClaimed = tx.dateClaimed || "";
+        row.dataset.receiptVerification = tx.receiptVerification;
+        row.dataset.editCount = String(tx.editCount);
+        row.dataset.sender = tx.sender || '';
+        row.dataset.senderNumber = tx.senderNumber || '';
         row.dataset.ref = tx.ref || '';
         row.dataset.recipient = tx.recipient || '';
         row.dataset.claimant = tx.claimant || '';
@@ -1046,6 +1048,7 @@
         }
         const claimantCell = document.createElement('div'); claimantCell.className = 'claimant-cell'; claimantCell.textContent = tx.claimant || 'Not recorded';
         const dateCell = document.createElement('div'); dateCell.className = 'date-cell'; dateCell.textContent = tx.date || 'Not Available';
+        const claimedCell = document.createElement('div'); claimedCell.className = 'claimed-cell'; claimedCell.textContent = tx.dateClaimed || '';
         const timeCell = document.createElement('div'); timeCell.className = 'time-cell'; timeCell.textContent = tx.time || 'Not Available';
         const amountCell = document.createElement('div'); amountCell.className = 'amount'; amountCell.textContent = tx.amountLabel || GcordTransactions.formatAmount(tx.amount);
         const statusCell = document.createElement('div'); statusCell.className = 'status-cell';
@@ -1055,18 +1058,17 @@
         const actionsCell = document.createElement('div'); actionsCell.className = 'actions-cell';
         const canManage = isAdminUser || String(tx.createdBy) === String(currentUser.id);
         if (canManage && !tx.isDeleted) {
-          actionsCell.innerHTML = '<div class="transaction-ops"><button class="transaction-op edit-transaction" type="button" aria-label="Edit transaction" title="Edit transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="transaction-op delete delete-transaction" type="button" aria-label="Delete transaction" title="Delete transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></div>';
+          actionsCell.innerHTML = '<div class="transaction-ops"><button class="transaction-op edit-transaction" type="button" aria-label="Edit transaction" title="Edit transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="transaction-op delete delete-transaction" type="button" aria-label="Archive transaction" title="Archive transaction">Archive<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg></button></div>';
         } else {
-          actionsCell.textContent = tx.isDeleted ? 'Deleted' : '—';
+          actionsCell.textContent = tx.isDeleted ? 'Archived' : '—';
         }
-        row.append(refCell, claimantCell, dateCell, timeCell, amountCell, statusCell, detailsCell, actionsCell);
+        row.append(refCell, claimantCell, dateCell, timeCell, amountCell, statusCell, claimedCell, detailsCell, actionsCell);
+        if (tx.editCount >= 1) {const edit = row.querySelector('.edit-transaction');if (edit) {edit.disabled = true;edit.title = 'Already edited; further editing is disabled.';}}
         transactionTable.appendChild(row);
       });
       applyTransactionFilters();
     } catch (err) {
-      document.getElementById('staffChartNote').textContent = 'Unable to load transaction trends.';
-      document.getElementById('staffRecentActivity').textContent = 'Could not load your activity. Refresh the page to try again.';
-      ['overviewTotal', 'overviewVerified', 'overviewDuplicate', 'overviewCashOut'].forEach(function (id) {
+      ['overviewTotal', 'overviewVerified', 'overviewDuplicate', 'overviewCashOut', 'overviewRate', 'overviewAverage'].forEach(function (id) {
         document.getElementById(id).textContent = '\u2014';
       });
       transactionTable.innerHTML = '<div class="transaction-row" style="grid-template-columns:1fr"><div style="color:#DC2626;font-weight:700;">Failed to load transactions: ' + (err.message || err) + '</div></div>';
@@ -1109,53 +1111,9 @@
     renderStaffOverview(list);
   }
 
-  async function renderDashboardNotifications() {
-    const listEl = document.getElementById('dashNotifList');
-    if (!listEl || !window.GcordAPI) return;
-    try {
-      const items = await GcordAPI.listNotifications({ limit: 8 });
-      if (!items.length) {
-        listEl.innerHTML = '<article class="notif-card info"><div><strong>No notifications yet</strong><p>Your activity alerts will show here.</p></div></article>';
-        return;
-      }
-      listEl.innerHTML = items.map((n) => {
-        const cls = (n.severity === 'warning' || n.category === 'alerts') ? 'warn'
-          : (n.severity === 'info' || n.category === 'system') ? 'info' : '';
-        const icon = cls === 'warn'
-          ? '<svg class="icon" width="32" height="32" viewBox="0 0 24 24"><path d="M12 2 23 21H1L12 2z" fill="#ffcc22" stroke="#111"/><path d="M12 8v6M12 17h.01" stroke="#111" stroke-width="2"/></svg>'
-          : cls === 'info'
-            ? '<svg class="icon" width="32" height="32" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#0fb6b7"/><path d="M12 10v7M12 7h.01" stroke="white" stroke-width="2.6"/></svg>'
-            : '<svg class="icon" width="32" height="32" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#02a515"/><path d="M6 12.5l3.7 3.7L18.5 7.5" fill="none" stroke="white" stroke-width="2.7"/></svg>';
-        const body = n.body ? '<p>' + n.body + '</p>' : '';
-        return '<article class="notif-card ' + cls + '" data-notification-id="' + n.id + '">' + icon +
-          '<div><strong>' + n.title + '</strong>' + body + '<time>' + n.timeLabel + '</time></div></article>';
-      }).join('');
-    } catch (err) {
-      listEl.innerHTML = '<article class="notif-card warn"><div><strong>Could not load notifications</strong><p>' + (err.message || err) + '</p></div></article>';
-    }
-  }
-
-  document.getElementById('dashClearNotifs')?.addEventListener('click', async () => {
-    if (!window.GcordAPI?.clearNotifications) return;
-    await GcordAPI.clearNotifications();
-    renderDashboardNotifications();
-  });
-
-  document.getElementById('dashNotifList')?.addEventListener('click', async (event) => {
-    const card = event.target.closest('.notif-card[data-notification-id]');
-    if (!card || !window.GcordAPI?.removeNotification) return;
-    await GcordAPI.removeNotification(card.dataset.notificationId);
-    card.remove();
-    if (!document.querySelector('#dashNotifList .notif-card')) renderDashboardNotifications();
-  });
-
-  // The topbar bell navigates directly to notification.html.
-  notificationLink?.addEventListener('click', showNotifications);
-  document.querySelectorAll('.transaction-icons .bell').forEach((button) => button.addEventListener('click', showNotifications));
-
   document.addEventListener('DOMContentLoaded', () => {
     renderTransactions();
-    renderDashboardNotifications();
+
 
     const transactionDetailModal = document.getElementById('transactionDetailModal');
     const transactionDetailClose = transactionDetailModal?.querySelector('.transaction-detail-close');
@@ -1177,7 +1135,19 @@
       detailDate.textContent = row.dataset.date || '—';
       detailTime.textContent = row.dataset.time || '—';
       detailAmount.textContent = row.dataset.amount || '—';
+      document.getElementById('detailSender').textContent = row.dataset.sender || 'Not recorded';
+      document.getElementById('detailSenderNumber').textContent = row.dataset.senderNumber || 'Not recorded';
+      document.getElementById('detailReceiptVerification').textContent = row.dataset.receiptVerification === 'not_applicable' ? 'Manual entry' : 'Payment verification required';
+      document.getElementById('detailDateClaimed').textContent = row.dataset.dateClaimed || 'Unclaimed';
       const deleted = row.dataset.deleted === 'true';
+      const claimForm = document.getElementById('claimDateForm');
+      claimForm.hidden = deleted || row.dataset.status !== 'verified' || (!isAdminUser && row.dataset.userId !== String(currentUser.id));
+      claimForm.dataset.transactionId = row.dataset.transactionId;
+      document.getElementById('claimDateInput').min = row.dataset.txnDate;
+      document.getElementById('claimDateInput').max = GcordAPI.manilaDateKey();
+      document.getElementById('claimDateInput').disabled = Number(row.dataset.editCount) >= 1;
+      claimForm.querySelector('[type=submit]').disabled = Number(row.dataset.editCount) >= 1;
+      document.getElementById('claimDateError').textContent = Number(row.dataset.editCount) >= 1 ? 'This transaction has already been edited. Date Claimed is locked.' : 'Saving a different claim date uses this transaction?s one permitted edit.';
       document.getElementById('deletedAtDetailRow').hidden = !deleted;
       document.getElementById('deletedByDetailRow').hidden = !deleted;
       document.getElementById('deletionReasonDetailRow').hidden = !deleted;
@@ -1213,16 +1183,20 @@
         selectedTransactionRow = row;
         const transaction = allTransactionRows.find(tx => String(tx.id) === row.dataset.transactionId);
         if (!transaction || transaction.isDeleted) return;
-        const fields = { editRef: transaction.ref, editRecipient: transaction.recipient,
+        if (transaction.editCount >= 1) { showTransactionNotice('This transaction has already been edited and cannot be edited again.', 'error'); return; }
+        const fields = { editSender: transaction.sender, editSenderNumber: transaction.senderNumber, editRef: transaction.ref, editRecipient: transaction.recipient,
           editClaimantName: transaction.claimant, editNumber: transaction.number,
           editAmount: transaction.amount, editDate: transaction.txnDate,
           editTime: transaction.txnTime, editStatus: transaction.status,
           editSource: transaction.source, editNotes: transaction.notes };
         Object.entries(fields).forEach(([id, value]) => { document.getElementById(id).value = value ?? ''; });
-        ['editRef', 'editAmount', 'editStatus'].forEach(id => { document.getElementById(id).disabled = !isAdminUser; });
+        document.getElementById('editSender').required = transaction.source === 'manual';
+        document.getElementById('editSource').disabled = true;
+        ['editRef', 'editDate'].forEach(id => { document.getElementById(id).readOnly = true; });
+        ['editAmount', 'editStatus'].forEach(id => { document.getElementById(id).disabled = !isAdminUser; });
         document.getElementById('editTransactionHelp').textContent = isAdminUser
-          ? 'Update the transaction details below.'
-          : 'Update your receipt details. Reference, amount, and status corrections require an admin.';
+          ? 'You can edit this transaction once. Reference, transaction date and month are locked.'
+          : 'You can edit this transaction once. Reference, transaction date, month, amount and status are locked.';
         document.getElementById('editTransactionError').hidden = true;
         document.getElementById('editClaimantDialog').showModal();
       } else if (event.target.closest('.delete-transaction')) {
@@ -1236,7 +1210,7 @@
       if (!selectedTransactionRow) return;
       if (!event.currentTarget.reportValidity()) return;
       const value = id => document.getElementById(id).value.trim();
-      const details = { ref: value('editRef'), recipient: value('editRecipient'),
+      const details = { sender: value('editSender'), sender_number: value('editSenderNumber'), ref: value('editRef'), recipient: value('editRecipient'),
         claimant: value('editClaimantName'), number: value('editNumber'),
         amount: value('editAmount'), date: value('editDate'), time: value('editTime'),
         status: value('editStatus'), source: value('editSource'), notes: value('editNotes') };
@@ -1275,8 +1249,8 @@
         document.getElementById('deleteReasonDialog').close();
         transactionCategory = 'deleted';
         await renderTransactions();
-        showTransactionNotice('Transaction moved to Deleted Transactions successfully.', 'success');
-      } catch (error) { showTransactionNotice(error.message || 'Could not delete the transaction.', 'error'); }
+        showTransactionNotice('Transaction moved to Archived Transactions successfully.', 'success');
+      } catch (error) { showTransactionNotice(error.message || 'Could not archive the transaction.', 'error'); }
       finally { submit.disabled = false; }
     });
     document.querySelectorAll('[data-dialog-close]').forEach((button) => button.addEventListener('click', () => {
@@ -1305,7 +1279,7 @@
     applyTransactionFilters();
   }));
 
-  closeButtons.forEach((button) => button.addEventListener('click', hideNotifications));
+
 
   if (location.hash === '#transactions') showView('transactions');
 
@@ -1330,8 +1304,11 @@
       <div class="transaction-detail-row"><strong>Date:</strong><span id="detailDate"></span></div>
       <div class="transaction-detail-row"><strong>Time:</strong><span id="detailTime"></span></div>
       <div class="transaction-detail-row"><strong>Amount:</strong><span id="detailAmount"></span></div>
-      <div class="transaction-detail-row" id="deletedAtDetailRow" hidden><strong>Deleted:</strong><span id="detailDeletedAt"></span></div>
-      <div class="transaction-detail-row" id="deletedByDetailRow" hidden><strong>Deleted by:</strong><span id="detailDeletedBy"></span></div>
+      <div class="transaction-detail-row"><strong>Sender:</strong><span id="detailSender"></span></div><div class="transaction-detail-row"><strong>Sender mobile:</strong><span id="detailSenderNumber"></span></div>
+      <div class="transaction-detail-row"><strong>Receipt verification:</strong><span id="detailReceiptVerification"></span></div>
+      <div class="transaction-detail-row"><strong>Date Claimed:</strong><span id="detailDateClaimed"></span></div><form id="claimDateForm"><label>Date Claimed<input type="date" id="claimDateInput" required></label><div class="txn-dialog-actions"><button type="submit" class="primary">Save</button><button type="reset">Cancel</button></div><p id="claimDateError" role="status"></p></form>
+      <div class="transaction-detail-row" id="deletedAtDetailRow" hidden><strong>Archived:</strong><span id="detailDeletedAt"></span></div>
+      <div class="transaction-detail-row" id="deletedByDetailRow" hidden><strong>Archived by:</strong><span id="detailDeletedBy"></span></div>
       <div class="transaction-detail-row" id="deletionReasonDetailRow" hidden><strong>Reason:</strong><span id="detailDeletionReason"></span></div>
     </div>
     <div class="transaction-detail-actions">
@@ -1344,9 +1321,10 @@
     <h2 id="editClaimantTitle">Edit transaction</h2>
     <p id="editTransactionHelp">Update the transaction details below.</p>
     <div class="txn-edit-grid">
+      <label>Sender name<input id="editSender" name="sender" maxlength="160"></label><label>Sender mobile number<input id="editSenderNumber" name="sender_number" inputmode="numeric" pattern="09[0-9]{9}" maxlength="11"></label>
       <label>Reference number<input id="editRef" name="ref" inputmode="numeric" pattern="[0-9]{13}" maxlength="13" required></label>
       <label>Recipient / GCash owner<input id="editRecipient" name="recipient" maxlength="160" required></label>
-      <label>Claimant name<input id="editClaimantName" name="claimant" maxlength="160" autocomplete="name"></label>
+      <label>Claimant name<input id="editClaimantName" name="claimant" required maxlength="160" autocomplete="name"></label>
       <label>Recipient phone number<input id="editNumber" name="number" type="tel" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" required></label>
       <label>Amount (PHP)<input id="editAmount" name="amount" type="number" min="0.01" max="9999999999.99" step="0.01" required></label>
       <label>Transaction date<input id="editDate" name="date" type="date" required></label>
@@ -1356,21 +1334,21 @@
       <label class="full-width">Notes<textarea id="editNotes" name="notes" maxlength="500"></textarea></label>
     </div>
     <div id="editTransactionError" class="txn-edit-error" role="alert" hidden></div>
-    <div class="txn-dialog-actions"><button type="button" data-dialog-close="editClaimantDialog">Cancel</button><button class="primary" type="submit">Save Changes</button></div>
+    <div class="txn-dialog-actions"><button type="button" data-dialog-close="editClaimantDialog">Cancel</button><button class="primary" type="submit">Save</button></div>
   </form>
 </dialog>
 <dialog class="txn-dialog" id="deleteConfirmDialog" aria-labelledby="deleteConfirmTitle">
-  <h2 id="deleteConfirmTitle">Delete transaction</h2>
-  <p>Do you really want to delete this transaction?</p>
+  <h2 id="deleteConfirmTitle">Archive transaction</h2>
+  <p>Do you really want to archive this transaction?</p>
   <div class="txn-dialog-actions"><button type="button" data-dialog-close="deleteConfirmDialog">No</button><button class="danger" type="button" id="confirmDeleteYes">Yes</button></div>
 </dialog>
 <dialog class="txn-dialog" id="deleteReasonDialog" aria-labelledby="deleteReasonTitle">
   <form id="deleteReasonForm">
-    <h2 id="deleteReasonTitle">Reason for deletion</h2>
+    <h2 id="deleteReasonTitle">Reason for archiving</h2>
     <p>This reason, the time, and your account will be saved in the audit history.</p>
-    <label for="deleteReason">Deletion reason</label>
+    <label for="deleteReason">Archive reason</label>
     <textarea id="deleteReason" name="reason" maxlength="500" required></textarea>
-    <div class="txn-dialog-actions"><button type="button" data-dialog-close="deleteReasonDialog">Cancel</button><button class="danger" type="submit">Confirm Delete</button></div>
+    <div class="txn-dialog-actions"><button type="button" data-dialog-close="deleteReasonDialog">Cancel</button><button class="danger" type="submit">Save</button></div>
   </form>
 </dialog>
 <script src="staff-account-menu.js"></script>
