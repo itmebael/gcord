@@ -191,7 +191,7 @@
     var parsed = {
       recipient: field('name'), number: field('number'), amount: normalizeReceiptAmount(output.amount),
       ref: field('reference_number'), date: field('date'), time: field('time'),
-      workflow: true, reviewRequired: output.parse_error !== false
+      receiptProof: field('receipt_proof'), workflow: true, reviewRequired: true
     };
     // Reject app chrome and malformed model output so local OCR can retry the name.
     // Preserve the original spelling and mask characters of valid receipt names.

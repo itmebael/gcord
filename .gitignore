@@ -13,3 +13,8 @@ tests/*.png
 
 .vercel
 .env*
+
+.tools/
+test-results/
+
+!.env.example

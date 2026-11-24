@@ -98,7 +98,7 @@
   var report = document.getElementById('earningsReport');
   var status = document.getElementById('earningsReportStatus');
   var generate = document.getElementById('generateEarnings');
-  var rows = [], range = null, page = 0, request = 0, pageSize = 25;
+  var rows = [], range = null, page = 0, request = 0, pageSize = 10;
   function toggleCustom() {
     var custom = period.value === 'custom';
     document.getElementById('earningsAnchorLabel').hidden = custom;

@@ -51,7 +51,7 @@ for (const payload of [[receipt], receipt, { outputs: [receipt] }, { outputs: re
   assert.strictEqual(parsed.ref, receipt.reference_number);
   assert.strictEqual(parsed.date, '2025-05-20');
   assert.strictEqual(parsed.time, '4:01 PM');
-  assert.strictEqual(parsed.reviewRequired, false);
+  assert.strictEqual(parsed.reviewRequired, true, 'OCR extraction always requires payment verification');
 }
 const incomplete = context.GcordTransactions.parseRoboflowResult([{ ...receipt, name: '', parse_error: true }]);
 assert.strictEqual(incomplete.recipient, '', 'Never populate the name from raw OCR artifacts');
@@ -67,7 +67,7 @@ for (const [amount, expected] of [[150, '150'], [150.5, '150.5'], ['150.00', '15
   ['150.00 10.00', ''], [0, ''], [-150, ''], ['not read', '']]) {
   const parsed = context.GcordTransactions.parseRoboflowResult([{ ...receipt, amount }]);
   assert.strictEqual(parsed.amount, expected, 'Normalize structured amount: ' + amount);
-  assert.strictEqual(parsed.reviewRequired, !expected);
+  assert.strictEqual(parsed.reviewRequired, true);
 }
 console.log('Workflow amount formats: PASS');
 assert.strictEqual(context.GcordTransactions.parseGCashText('GCash\nSender\nJO** S.\nAmount PHP 100.00').recipient, '', 'Never use masked sender as GCash owner');

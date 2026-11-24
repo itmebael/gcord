@@ -99,20 +99,6 @@
       '<header class="admin-topbar' + (welcome ? ' has-welcome' : '') + '">' +
         welcomeHtml +
         '<div class="top-icons">' +
-          '<button class="bell" id="adminNotifBtn" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="adminNotifDropdown">' +
-            '<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">' +
-              '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/>' +
-              '<path d="M13.7 21a2 2 0 0 1-3.4 0"/>' +
-            '</svg>' +
-            '<span class="badge" id="adminNotifBadge">0</span>' +
-          '</button>' +
-          '<div class="admin-dropdown" id="adminNotifDropdown" role="menu" aria-label="Notifications">' +
-            '<div class="drop-title"><strong>Notifications</strong><div class="drop-actions"><span id="adminNotifCountLabel">0 new</span><button type="button" id="adminClearNotifs">Clear all</button></div></div>' +
-            '<div class="notif-scroll" id="adminNotifList">' +
-              '<div class="notif-empty">Loading notifications…</div>' +
-            '</div>' +
-          '</div>' +
-
           '<button class="avatar-btn" id="adminSettingsBtn" type="button" aria-label="Account and system menu" aria-expanded="false" aria-controls="adminSettingsDropdown">' +
             '<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>' +
           '</button>' +
@@ -152,167 +138,13 @@
     return 'info';
   }
 
-  function iconSvg(cls) {
-    if (cls === 'ok') {
-      return '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
-    }
-    if (cls === 'warn') {
-      return '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 9v5M12 17h.01"/></svg>';
-    }
-    return '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>';
-  }
-
-  function renderNotifs(items) {
-    var list = document.getElementById('adminNotifList');
-    var badge = document.getElementById('adminNotifBadge');
-    var countLabel = document.getElementById('adminNotifCountLabel');
-    if (!list) return;
-
-    var unread = (items || []).filter(function (n) { return !n.isRead; }).length;
-    var total = (items || []).length;
-
-    if (badge) {
-      badge.textContent = String(Math.min(unread || total, 99));
-      badge.classList.toggle('show', (unread || total) > 0);
-    }
-    if (countLabel) countLabel.textContent = (unread || total) + ' new';
-
-    if (!items || !items.length) {
-      list.innerHTML = '<div class="notif-empty">No notifications yet.</div>';
-      return;
-    }
-
-    list.innerHTML = items.slice(0, 12).map(function (n) {
-      var cls = iconClass(n);
-      var href = n.href || 'system-logs.html';
-      return '' +
-        '<a class="notif-item" href="' + href + '" data-notification-id="' + escapeHtml(n.id) + '">' +
-          '<div class="n-icon ' + cls + '">' + iconSvg(cls) + '</div>' +
-          '<div class="n-copy"><strong>' + escapeHtml(n.title) + '</strong><p>' + escapeHtml(n.body) + '</p></div>' +
-          '<time>' + escapeHtml(n.dateTimeLabel || n.timeLabel) + '</time>' +
-        '</a>';
-    }).join('');
-  }
-
-  function closeAll() {
-    document.querySelectorAll('.admin-dropdown.open').forEach(function (el) {
-      el.classList.remove('open');
-    });
-    var notifBtn = document.getElementById('adminNotifBtn');
-    var settingsBtn = document.getElementById('adminSettingsBtn');
-    if (notifBtn) notifBtn.setAttribute('aria-expanded', 'false');
-    if (settingsBtn) settingsBtn.setAttribute('aria-expanded', 'false');
-  }
-
-  function removeRenderedNotification(item) {
-    var id = item.getAttribute('data-notification-id');
-    var remove = window.GcordAPI && GcordAPI.removeNotification;
-    var done = remove && id
-      ? remove(id)
-      : Promise.reject(new Error('Notification removal unavailable'));
-    return done.then(function () {
-      item.remove();
-      if (!document.querySelector('#adminNotifList .notif-item')) renderNotifs([]);
-    });
-  }
-
-  function toggleDropdown(btn, dropdown) {
-    var willOpen = !dropdown.classList.contains('open');
-    closeAll();
-    if (willOpen) {
-      dropdown.classList.add('open');
-      btn.setAttribute('aria-expanded', 'true');
-    }
-  }
-
-  function openLogoutModal() {
-    closeAll();
-    var modal = document.getElementById('logoutModal');
-    if (modal) {
-      modal.dataset.targetHref = 'login.html';
-      modal.classList.add('active');
-      return;
-    }
-    if (window.confirm('Are you sure you want to log out?')) {
-      window.location.href = 'login.html';
-    }
-  }
-
   function bindTopbar() {
-    var notifBtn = document.getElementById('adminNotifBtn');
-    var settingsBtn = document.getElementById('adminSettingsBtn');
-    var notifDrop = document.getElementById('adminNotifDropdown');
-    var settingsDrop = document.getElementById('adminSettingsDropdown');
-    var logoutBtn = document.getElementById('adminLogoutBtn');
-    var clearNotifs = document.getElementById('adminClearNotifs');
-    if (!notifBtn) return;
-
-    notifBtn.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleDropdown(notifBtn, notifDrop);
-    });
-
-    if (settingsBtn && settingsDrop) {
-      settingsBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleDropdown(settingsBtn, settingsDrop);
-      });
-    }
-
-    if (logoutBtn) {
-      logoutBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        openLogoutModal();
-      });
-    }
-
-    if (clearNotifs) {
-      clearNotifs.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        var clear = window.GcordAPI && GcordAPI.clearNotifications;
-        var done = clear ? clear() : Promise.reject(new Error('Notification clearing unavailable'));
-        done.then(function () { renderNotifs([]); }).catch(function () {
-          clearNotifs.textContent = 'Try again';
-        });
-      });
-    }
-
-    document.getElementById('adminNotifList').addEventListener('click', function (e) {
-      var item = e.target.closest('.notif-item');
-      if (!item) return;
-      e.preventDefault();
-      e.stopPropagation();
-      removeRenderedNotification(item).catch(function () {});
-    });
-
-    document.addEventListener('click', function (e) {
-      if (e.target.closest('.admin-dropdown') || e.target.closest('#adminNotifBtn') || e.target.closest('#adminSettingsBtn')) {
-        return;
-      }
-      closeAll();
-    });
-
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeAll();
-    });
-  }
-
-  async function loadAdminNotifications() {
-    if (!window.GcordAPI || !GcordAPI.listNotifications) {
-      renderNotifs([]);
-      return;
-    }
-    try {
-      var items = await GcordAPI.listNotifications({ adminFeed: true, limit: 20 });
-      renderNotifs(items);
-    } catch (err) {
-      var list = document.getElementById('adminNotifList');
-      if (list) list.innerHTML = '<div class="notif-empty">Could not load notifications.</div>';
-    }
+    var button=document.getElementById('adminSettingsBtn'), panel=document.getElementById('adminSettingsDropdown');
+    if(!button || !panel)return;
+    function close(){panel.classList.remove('open');button.setAttribute('aria-expanded','false');}
+    button.onclick=function(){var open=panel.classList.toggle('open');button.setAttribute('aria-expanded',String(open));};
+    document.addEventListener('click',function(event){if(!button.contains(event.target)&&!panel.contains(event.target))close();});
+    document.addEventListener('keydown',function(event){if(event.key==='Escape'){close();button.focus();}});
   }
 
   ensureStyles();
@@ -330,6 +162,6 @@
     }
     root.outerHTML = buildTopbar(welcome, user);
     bindTopbar();
-    loadAdminNotifications();
+
   }
 })();

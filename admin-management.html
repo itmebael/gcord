@@ -360,6 +360,32 @@
     gap: 10px;
     flex-wrap: wrap;
   }
+  .rejection-form {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid #efc9d0;
+    border-radius: 12px;
+    background: #fff7f8;
+  }
+  .rejection-form[hidden] { display: none; }
+  .rejection-form label { font-size: 14px; font-weight: 700; color: #752233; }
+  .rejection-form textarea {
+    width: 100%;
+    min-height: 92px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+    resize: vertical;
+  }
+  .rejection-form textarea:focus-visible { outline: 2px solid #0052cc; outline-offset: 2px; }
+  .rejection-form .detail-actions { margin-top: 4px; }
+  .detail-modal .btn.reject-action { background: #fdeaea; color: #a6192e; }
+  .detail-modal .btn.confirm-rejection { background: #a6192e; color: #fff; }
   @media (max-width: 640px) {
     .detail-grid { grid-template-columns: 1fr; }
     .info-row { grid-template-columns: 1fr; gap: 4px; }
@@ -472,7 +498,6 @@
     -webkit-backdrop-filter: blur(22px);
   }
   .page { max-width: 1440px; }
-  .admin-topbar { min-height: 74px; margin-bottom: 22px; border-radius: 20px; }
   .add-user {
     min-height: 44px;
     border: 1px solid rgba(255,255,255,0.85);
@@ -515,14 +540,14 @@
   @media (max-width: 360px) { .stats { grid-template-columns: minmax(0, 1fr); } }
 </style>
   <link rel="stylesheet" href="responsive.css" />
+<script src="form-validation.js" defer></script>
+<script src="record-pagination.js" defer></script>
 </head>
 <body>
 <div class="app">
   <div id="sidebar-root"></div>
 
   <main class="main">
-    <div id="admin-topbar-root"></div>
-
     <div class="page">
       <div class="page-banner">
         <h1>Admin Management</h1>
@@ -734,11 +759,19 @@
 
     <div class="info-list" id="detailInfo"></div>
 
-    <div class="detail-actions">
+    <div class="detail-actions" id="accountDetailActions">
       <button class="btn ghost" type="button" id="closeUserDetail">Close</button>
-      <button class="btn" type="button" id="rejectUserBtn" style="background:#FDEAEA;color:#DC2626;">Reject</button>
+      <button class="btn reject-action" type="button" id="rejectUserBtn" aria-controls="registrationRejectionForm" aria-expanded="false">Reject</button>
       <button class="btn primary" type="button" id="verifyUserBtn">Approve</button>
     </div>
+    <form class="rejection-form" id="registrationRejectionForm" hidden>
+      <label for="registrationRejectionReason">Rejection reason</label>
+      <textarea id="registrationRejectionReason" maxlength="500" placeholder="Explain why this account is being rejected" required></textarea>
+      <div class="detail-actions">
+        <button class="btn ghost" type="button" id="cancelUserRejection">Cancel</button>
+        <button class="btn confirm-rejection" type="submit">Confirm rejection</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -748,7 +781,6 @@
 <script src="supabase-config.js"></script>
 <script src="supabase-api.js"></script>
 <script src="admin-sidebar.js?v=20261012-system-logs-sidebar"></script>
-<script src="admin-topbar.js?v=20261012-system-logs-sidebar"></script>
 <script src="sidebar.js"></script>
 <link rel="stylesheet" href="location-dropdown.css">
 <script src="signup-location.js"></script>
@@ -877,21 +909,24 @@
       ['Last Login', formatAccountTimestamp(user.last_login_at, 'Never')]
     ];
 
+    if (user.rejection_reason) rows.splice(5, 0, ['Rejection reason', user.rejection_reason]);
+
     document.getElementById('detailInfo').innerHTML = rows.map(function (r) {
-      return '<div class="info-row"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>';
+      return '<div class="info-row"><b>' + escapeHtml(r[0]) + '</b><span>' + escapeHtml(r[1]) + '</span></div>';
     }).join('');
 
     var verifyBtn = document.getElementById('verifyUserBtn');
     var rejectBtn = document.getElementById('rejectUserBtn');
     var alreadyVerified = user.verification_status === 'verified';
-    verifyBtn.disabled = alreadyVerified;
-    verifyBtn.textContent = alreadyVerified ? 'Approved' : 'Approve';
-    rejectBtn.disabled = user.verification_status === 'rejected';
+    verifyBtn.hidden = alreadyVerified;
+    rejectBtn.hidden = user.verification_status === 'rejected';
+    setRejectionFormOpen(false);
 
     detailModal.classList.add('active');
     detailModal.setAttribute('aria-hidden', 'false');
   }
 
+  function escapeHtml(value) {return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   function closeUserDetail() {
     selectedUserId = null;
     detailModal.classList.remove('active');
@@ -910,7 +945,7 @@
     });
 
     table.innerHTML = rows.map(function (u) {
-      var name = formatCompleteName(u);
+      var name = escapeHtml(formatCompleteName(u));
       var active = u.status !== 'inactive';
       var v = u.verification_status || 'pending';
       var statusPill = '<span class="status-pill ' + verificationClass(v) + '">' + verificationLabel(v) + '</span>';
@@ -933,7 +968,7 @@
       return '' +
         '<div class="table-row' + (active ? '' : ' inactive-row') + '" data-id="' + u.id + '">' +
           '<div class="name">' + name + '</div>' +
-          '<div class="email">' + u.email + '</div>' +
+          '<div class="email">' + escapeHtml(u.email || '') + '</div>' +
           '<div class="role-cell"><span class="role-pill">' + roleLabel(u.role) + '</span></div>' +
           '<div class="status-cell">' + statusPill + '</div>' +
           '<div class="actions">' +
@@ -1220,16 +1255,47 @@
     }
   });
 
-  document.getElementById('rejectUserBtn').addEventListener('click', async function () {
+  var rejectionForm = document.getElementById('registrationRejectionForm');
+  var rejectionField = document.getElementById('registrationRejectionReason');
+  var rejectionTrigger = document.getElementById('rejectUserBtn');
+  var detailActions = document.getElementById('accountDetailActions');
+
+  function setRejectionFormOpen(open) {
+    rejectionForm.hidden = !open;
+    detailActions.hidden = open;
+    rejectionTrigger.setAttribute('aria-expanded', String(open));
+    rejectionForm.reset();
+    rejectionField.setCustomValidity('');
+    if (open) rejectionField.focus();
+  }
+
+  rejectionTrigger.addEventListener('click', function () { setRejectionFormOpen(true); });
+  document.getElementById('cancelUserRejection').addEventListener('click', function () {
+    setRejectionFormOpen(false);
+    rejectionTrigger.focus();
+  });
+  rejectionField.addEventListener('input', function () { rejectionField.setCustomValidity(''); });
+
+  rejectionForm.addEventListener('submit', async function (event) {
+    event.preventDefault();
     if (!selectedUserId) return;
-    if (!confirm('Reject this signup? The user will not be able to sign in.')) return;
+    var reason = rejectionField.value.trim();
+    if (!reason) {
+      rejectionField.setCustomValidity('A rejection reason is required.');
+      rejectionField.reportValidity();
+      return;
+    }
+    var submit = rejectionForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
     try {
-      await GcordAPI.setUserVerification(selectedUserId, 'rejected');
+      await GcordAPI.setUserVerification(selectedUserId, 'rejected', reason);
       showToast('Account rejected.');
       closeUserDetail();
       await loadUsers();
     } catch (err) {
       showToast(err.message || 'Reject failed.', true);
+    } finally {
+      submit.disabled = false;
     }
   });
 

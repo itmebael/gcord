@@ -411,6 +411,8 @@
 <link rel="stylesheet" href="staff-glass.css" />
 <link rel="stylesheet" href="staff-pages.css" />
   <link rel="stylesheet" href="responsive.css" />
+<script src="form-validation.js" defer></script>
+<script src="record-pagination.js" defer></script>
 </head>
 <body class="staff-ui">
 <div class="app">
@@ -477,7 +479,7 @@
               </div>
               <div class="form-grid">
                 <div class="field">
-                  <label for="manualName">Recipient (GCash account owner)</label>
+                  <label for="manualName">Sender</label>
                   <input id="manualName" name="recipient" type="text" autocapitalize="characters" placeholder="e.g. MARIA SANTOS or J*** S**" required />
                 </div>
                 <div class="form-grid two">
@@ -507,7 +509,7 @@
               </div>
               <div class="actions" style="margin-top:16px;">
                 <div class="dup-banner" id="manualDupBanner" role="status" aria-live="polite"></div>
-                <button class="action-button primary" type="submit">Save to Transaction Management</button>
+                <button class="action-button primary" type="submit">Save</button><button class="action-button" type="reset">Cancel</button>
               </div>
             </form>
           </div>
@@ -544,7 +546,7 @@
       </div>
       <div class="field">
         <label for="resultRef">Reference Number</label>
-        <input id="resultRef" name="ref" type="text" inputmode="numeric" required />
+        <input id="resultRef" name="ref" type="text" readonly inputmode="numeric" required />
       </div>
       <div class="form-grid two">
         <div class="field">
@@ -641,6 +643,7 @@
   }
 
   async function startCamera() {
+    receiptMode = 'camera';
     stopCamera();
     var request = cameraRequest;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -700,9 +703,12 @@
     else stopCamera();
   }
 
+  var receiptProof = '', receiptMode = 'camera';
   function fillResultForm(data) {
-    document.getElementById('resultReviewWarning').hidden = !data.reviewRequired;
-    document.getElementById('resultReviewWarning').textContent = data.reviewMessage || 'Some receipt fields could not be extracted. Check the original receipt and complete or correct the fields before saving.';
+    receiptProof = data.receiptProof || '';
+    document.getElementById('resultRef').readOnly = true;
+    document.getElementById('resultReviewWarning').hidden = false;
+    document.getElementById('resultReviewWarning').textContent = 'Payment verification required. Image recognition cannot prove authenticity. Verify the reference, amount and payment in the authorized GCash transaction history before saving.';
     document.getElementById('resultClaimer').value = '';
     document.getElementById('resultName').value = data.recipient || '';
     document.getElementById('resultNumber').value = data.number || '';
@@ -851,6 +857,7 @@
       amount: String(fd.get('amount') || '').trim(),
       ref: String(fd.get('ref') || '').trim(),
       date: String(fd.get('date') || '').trim(),
+      receipt_proof: typeof receiptProof === 'string' ? receiptProof : '',
       time: String(fd.get('time') || '').trim()
     };
   }
@@ -858,7 +865,7 @@
   function validatePayload(data, form) {
     var firstInvalid = null;
     var firstMessage = '';
-    var labels = { recipient: 'Recipient Name', claimant: 'Claimed by (customer name)',
+    var labels = { recipient: form.id === 'manualForm' ? 'Sender Name' : 'Recipient Name', claimant: 'Claimed by (customer name)',
       number: 'GCash / Phone Number', amount: 'Amount', ref: 'Reference Number', date: 'Date', time: 'Time' };
     form.querySelectorAll('.field').forEach(function (field) {
       var input = field.querySelector('input');
@@ -876,7 +883,7 @@
       var message = !value && !optionalReceiptTime ? 'Enter ' + (labels[input.name] || 'this field') + '.' : '';
       if (value && input.name === 'claimant' && !/^[\p{L}\p{M} ]+$/u.test(value)) message = 'Claimant name must contain letters and spaces only.';
       if (value && input.name === 'recipient' && (!/^[\p{L}\p{M} .’'\-\u2010\u2011*•·]+$/u.test(value) || !/\p{L}/u.test(value))) message = 'Owner name must contain letters and valid name characters only. Numbers are not allowed.';
-      if (value && input.name === 'recipient' && form.id === 'manualForm' && (!/^[\p{L}\p{M} *]+$/u.test(value) || !/\p{L}/u.test(value))) message = 'Owner name must contain letters, spaces and asterisks (*) only.';
+      if (value && input.name === 'recipient' && form.id === 'manualForm' && (!/^[\p{L}\p{M} *]+$/u.test(value) || !/\p{L}/u.test(value))) message = 'Sender name must contain letters, spaces and asterisks (*) only.';
       if (value && input.name === 'ref' && GcordTransactions.normalizeRef(value).length < 13) message = 'Reference Number must contain at least 13 digits. Check it against the receipt.';
       if (value && input.name === 'ref' && form.id === 'manualForm' && !/^[0-9]+$/.test(value)) message = 'Reference Number must contain digits only (0–9).';
       if (value && input.name === 'ref' && form.id === 'manualForm' && /^[0-9]+$/.test(value) && value.length !== 13) message = 'Reference Number must contain exactly 13 digits.';
@@ -943,6 +950,7 @@
       date: data.date,
       time: data.time,
       source: source,
+      receipt_proof: data.receipt_proof,
       created_by_user_id: GcordAPI.isAdmin(user) && scanUserSelect.value ? scanUserSelect.value : user.id,
       actor_name: user.full_name || user.username,
       actor_role: user.role || 'staff'
@@ -1016,7 +1024,7 @@
         URL.revokeObjectURL(image.src);
         resolve(imageCanvas.toDataURL('image/jpeg', 0.92));
       };
-      image.onerror = function (error) { URL.revokeObjectURL(image.src); reject(error); };
+      image.onerror = function () { URL.revokeObjectURL(image.src); reject(new Error('This image is unreadable. Upload a clearer GCash transaction receipt.')); };
       image.src = URL.createObjectURL(imageSource);
     });
   }
@@ -1025,8 +1033,8 @@
     try {
       var response = await fetch('/api/roboflow-workflow', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: imageDataUrl })
+        headers: { 'Content-Type': 'application/json', 'x-gcord-session': window.GcordAPI && GcordAPI.getSession() ? GcordAPI.getSession().session_token : '' },
+        body: JSON.stringify({ image: imageDataUrl, mode: typeof receiptMode !== 'undefined' ? receiptMode : 'camera' })
       });
       if (response.status === 501 && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) {
         return { fallback: true, reviewMessage: 'This local server cannot run cloud scanning. Open http://localhost:8001/scan.html with the app server running, then scan again.' };
@@ -1038,7 +1046,7 @@
           reviewMessage: receipt.reviewMessage || receipt.warning || 'Cloud scanning was unavailable. These details came from local OCR; check them against the receipt before saving.'
         });
       }
-      if (!response.ok) throw new Error(receipt && receipt.error || 'Roboflow scan failed');
+      if (!response.ok) return {rejected: true, error: receipt && receipt.error || 'Receipt scanning failed.'};
       // Keep the structured name intact, including masked Unicode characters.
       // parseRoboflowResult maps receipt.name to the resultName input's value.
       return receipt;
@@ -1056,11 +1064,13 @@
     ocrProgress.classList.add('show');
     ocrProgress.textContent = 'Reading GCash receipt… 0%';
     document.getElementById('captureBtn').disabled = true;
+    document.getElementById('uploadBtn').disabled = true;
 
     try {
       var imageDataUrl = await imageToDataUrl(imageSource);
       ocrProgress.textContent = 'Checking receipt with Roboflow...';
       var roboflowResult = await runRoboflow(imageDataUrl);
+      if (roboflowResult && roboflowResult.rejected) throw new Error(roboflowResult.error);
       var parsed = GcordTransactions.parseRoboflowResult(roboflowResult);
       if (roboflowResult && !roboflowResult.fallback) {
         // Preserve the Workflow's masked name, including bullets and asterisks.
@@ -1111,16 +1121,18 @@
           parsed.reviewMessage = fallbackReviewMessage || 'Recipient Name could not be read. Enter the name shown on the receipt before saving.';
         }
       }
+      if (!parsed || !parsed.ref || !parsed.amount || !parsed.date || !parsed.recipient) throw new Error('Unreadable or incomplete receipt. Upload a clearer GCash receipt.');
+      if (!parsed.receiptProof) throw new Error('Secure receipt verification is unavailable. Please retry scanning when the service is available, or use the authorized Manual Entry workflow.');
       ocrProgress.textContent = 'Checking receipt reference...';
       await openResult(parsed);
     } catch (err) {
       console.error('Receipt scan failed:', err);
-      showToast(err && err.message === 'The receipt reader is unavailable. Check your connection and try again, or use Manual Entry.'
-        ? err.message : 'Could not finish scanning. Reload the page and try again, or use Manual Entry.', 'err');
+      showToast(err && err.message || 'Could not finish scanning. Please try again.', 'err');
     } finally {
       busy = false;
       ocrProgress.classList.remove('show');
       document.getElementById('captureBtn').disabled = false;
+      document.getElementById('uploadBtn').disabled = false;
     }
   }
 
@@ -1134,6 +1146,7 @@
     if (busy) return;
     var shot = captureFromVideo();
     if (!shot) return;
+    receiptMode = 'camera';
     await runOcr(shot);
   });
 
@@ -1142,8 +1155,11 @@
   });
 
   fileInput.addEventListener('change', async function () {
+    if (busy) { fileInput.value = ''; return; }
     var file = fileInput.files && fileInput.files[0];
     if (!file) return;
+    if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) { showToast('Upload a PNG, JPEG or WebP receipt smaller than 10 MB.', 'err'); fileInput.value = ''; return; }
+    receiptMode = 'upload';
     var url = URL.createObjectURL(file);
     showCaptured(url);
     setCameraStatus(true, 'Photo Loaded');
@@ -1190,7 +1206,7 @@
       return;
     }
     try {
-      var result = await savePayload(data, 'scan');
+      var result = await savePayload(data, receiptMode === 'upload' ? 'upload' : 'scan');
       if (result && !result.isDuplicate) closeResult();
     } catch (err) {
       showToast(err.message || 'Failed to save transaction.', 'err');
@@ -1289,6 +1305,6 @@
   });
 })();
 </script>
-<script src="staff-account-menu.js"></script>
+<script src="staff-account-menu.js?v=staff-only"></script>
 </body>
 </html>

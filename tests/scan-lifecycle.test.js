@@ -51,8 +51,9 @@ vm.runInContext(source.slice(source.indexOf('  async function openResult('), sou
   let release;
   Object.assign(context, {
     showToast: noop, setTimeout: noop,
-    GcordAPI: {getCurrentUser: () => ({id: 7})},
-    GcordTransactions: {addTransaction: async payload => {
+    scanUserOptionsReady: Promise.resolve(), scanUserSelect: {value:''},
+    GcordAPI: {getCurrentUser: () => ({id: 7}),isAdmin:()=>false},
+    GcordTransactions: {findByRef:async()=>null,addTransaction: async payload => {
       writes++;
       assert.equal(payload.claimant_name, 'Cash Customer');
       await new Promise(resolve => {release = resolve;});
@@ -62,6 +63,7 @@ vm.runInContext(source.slice(source.indexOf('  async function openResult('), sou
   vm.runInContext(source.slice(source.indexOf('  async function savePayload('), source.indexOf('  function showCaptured(')), context);
   const saving = context.savePayload({claimant: 'Cash Customer'}, 'scan');
   await context.savePayload({claimant: 'Cash Customer'}, 'scan');
+  await new Promise(setImmediate);
   release();
   await saving;
   assert.equal(writes, 1, 'Two cancelled previews followed by a save (including double click) create one record');

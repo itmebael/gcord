@@ -19,17 +19,16 @@
       label: 'User Workspace',
       links: [
         { page: 'admin-dashboard', href: 'admin-dashboard.html', label: 'Dashboard', icon: ICON.dashboard },
-        { page: 'admin-management', href: 'admin-management.html', label: 'Admin Management', icon: ICON.admin },
+        { page: 'admin-management', href: 'admin-management.html', label: 'User Management', icon: ICON.admin },
         { page: 'transactions', href: 'dashboard.html#transactions', label: 'Transaction', icon: ICON.transactions },
         { page: 'scan', href: 'scan.html', label: 'Scan and Records', icon: ICON.scan },
         { page: 'duplicate', href: 'duplicate.html', label: 'Duplicate Management', icon: ICON.duplicate },
-        { page: 'admin-reports', href: 'admin-reports.html', label: 'Analytics and Reports', icon: ICON.reports },
+        { page: 'admin-reports', href: 'admin-reports.html', label: 'Reports', icon: ICON.reports },
       ]
     },
     {
       label: 'Administration',
       links: [
-        { page: 'notification', href: 'notification.html', label: 'Notification', icon: ICON.notification },
         { page: 'system-logs', href: 'system-logs.html', label: 'System Logs', icon: ICON.logs }
       ]
     }

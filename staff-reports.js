@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var rows = [], dates, page = 0, size = 15;
+  var rows = [], dates, page = 0, size = 10;
   var money = new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'});
   var body = document.getElementById('staffReportRows'), download = document.getElementById('downloadStaffReport');
   var filter = document.getElementById('reportPeriod'), form = document.getElementById('reportFilters');
@@ -15,7 +15,7 @@
   function empty(message) { body.replaceChildren(); var tr=document.createElement('tr'),td=document.createElement('td'); td.colSpan=4;td.textContent=message;tr.appendChild(td);body.appendChild(tr); }
   function details(row) {
     var fields = document.getElementById('staffReportDetailFields'); fields.replaceChildren();
-    [['Reference number',row.ref_no],['Recipient (GCash owner)',row.recipient_name],['Claimed by',row.claimant_name],['GCash number',row.recipient_number],['Amount',money.format(row.amount)],['Recorded at',recordedAt(row)],['Receipt date',row.txn_date],['Receipt time',row.txn_time],['Status',row.status === 'duplicate' ? 'Duplicate' : 'Verified'],['Source',row.source]].forEach(function(item){
+    [['Reference number',row.ref_no],['Recipient (GCash owner)',row.recipient_name],['Claimed by',row.claimant_name],['GCash number',row.recipient_number],['Amount',money.format(row.amount)],['Recorded at',recordedAt(row)],['Receipt date',row.txn_date],['Date Claimed',row.claimed_at ? GcordAPI.manilaDateKey(GcordAPI.parseDatabaseTimestamp(row.claimed_at)) : 'Unclaimed'],['Receipt time',row.txn_time],['Status',row.status === 'duplicate' ? 'Duplicate' : 'Verified'],['Source',row.source]].forEach(function(item){
       var term=document.createElement('dt'), value=document.createElement('dd'); term.textContent=item[0];value.textContent=item[1] || 'Unavailable';fields.append(term,value);
     });
     dialog.showModal();
@@ -48,7 +48,7 @@
     notice.textContent=dates.start+' to '+dates.end+' · Recorded dates (PHT)';
     document.getElementById('reportListCaption').textContent=rows.length+' transactions · '+dates.start+' to '+dates.end;
     if(filter.value!=='Custom') {from.value=dates.start;to.value=dates.end;}
-    download.disabled=false;render();
+    download.disabled=filter.value==='Custom'&&(from.value!==dates.start||to.value!==dates.end);render();
   });
   window.addEventListener('staff-report-error',function(event){empty(event.detail);notice.textContent=event.detail;});
   function apply() {
@@ -60,6 +60,8 @@
     window.GcordReportTrend.load(filter.value,filter.value==='Custom'?{from:from.value,to:to.value}:undefined);
   }
   filter.addEventListener('change',function(){var custom=filter.value==='Custom';from.disabled=to.disabled=!custom;from.required=to.required=custom;document.getElementById('reportFromLabel').hidden=document.getElementById('reportToLabel').hidden=!custom;if(!custom)apply();else notice.textContent='Choose a date range and select Apply filter. Current results remain labeled with their applied dates.';});
+  function stagedRange(){if(filter.value==='Custom'){download.disabled=true;notice.textContent='Apply a valid date range before exporting.';}}
+  from.addEventListener('change',stagedRange);to.addEventListener('change',stagedRange);
   form.addEventListener('submit',function(event){event.preventDefault();apply();});
   document.getElementById('reportPrev').addEventListener('click',function(){if(page>0){page--;render();}});
   document.getElementById('reportNext').addEventListener('click',function(){if((page+1)*size<rows.length){page++;render();}});
@@ -67,7 +69,7 @@
   dialog.addEventListener('click',function(event){if(event.target===dialog){var r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
   download.addEventListener('click',function(){
     if(!dates||download.disabled)return;
-    var data=[['Reference','Recipient (GCash owner)','Claimed by','Recorded at (PHT)','Receipt date','Receipt time','Amount (PHP)','Status']].concat(rows.map(function(row){return [row.ref_no,row.recipient_name,row.claimant_name,recordedAt(row),row.txn_date,row.txn_time,row.amount,row.status];}));
+    var data=[['Reference','Recipient (GCash owner)','Claimed by','Recorded at (PHT)','Receipt date','Receipt time','Amount (PHP)','Status','Date Claimed']].concat(rows.map(function(row){return [row.ref_no,row.recipient_name,row.claimant_name,recordedAt(row),row.txn_date,row.txn_time,row.amount,row.status,row.claimed_at ? GcordAPI.manilaDateKey(GcordAPI.parseDatabaseTimestamp(row.claimed_at)) : ''];}));
     var filename='transactions-'+dates.start+'-to-'+dates.end+'.xlsx';
     GcordExportPreview(data, filename, function () {
     var url=URL.createObjectURL(new Blob([GcordSpreadsheet(data)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));

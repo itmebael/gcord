@@ -550,11 +550,107 @@
   @media (max-width: 520px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat-card { padding: 15px; border-radius: 18px; } .panels .panel, .top-users { padding: 15px; } }
   @media (max-width: 360px) { .stats { grid-template-columns: minmax(0, 1fr); } }
 .panels {grid-template-columns:minmax(0,1fr);}
+.panels.dashboard-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
+.dashboard-charts[hidden] { display: none; }
+.outcome-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 16px 0; }
+.outcome-track { grid-column: 1 / -1; height: 18px; border-radius: 9px; background: #e8eef5; overflow: hidden; }
+.outcome-track span { display: block; height: 100%; background: #20976b; }
+.outcome-track .duplicate-fill { background: #c34f69; }
+#dailyTransactionGraph { display: block; width: 100%; height: clamp(110px, 18vw, 150px); }
+.daily-counts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 8px 0 0; padding: 0; list-style: none; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+.daily-counts time { display: block; color: #53677f; }
+@media (max-width: 900px) { .panels.dashboard-charts { grid-template-columns: minmax(0, 1fr); } }
 </style>
   <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="dashboard-statistics.css" />
+<style>
+  .admin-overview .page-banner {
+    padding: clamp(22px, 4vw, 42px);
+    border-radius: 24px;
+    background: radial-gradient(ellipse at 88% 5%, #60a5fa75, transparent 46%), linear-gradient(115deg, #082b64, var(--sidebar) 70%, #1765d5);
+    box-shadow: 0 22px 42px -26px #06449680;
+  }
+  .admin-overview .page-banner::before { content: none; }
+  .admin-overview .page-banner h1 { font-size: clamp(28px, 4vw, 46px); }
+  .admin-overview .page-banner p { position: relative; margin: 8px 0 0; color: #e6f1ff; font-size: 14px; }
+  .admin-overview .content-grid .stats {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .admin-overview .content-grid .stat-card {
+    grid-column: span 3;
+    min-height: 136px;
+    padding: clamp(14px, 2vw, 22px);
+    gap: 11px;
+    border: 1px solid #dce7f5;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 12px 26px -22px #123e7875;
+    justify-content: flex-start;
+  }
+  .admin-overview .content-grid .stat-total {
+    grid-column: span 8;
+    min-height: 174px;
+    border-color: #195dbe;
+    background: radial-gradient(circle at 90% 12%, #3786f2 0, transparent 44%), linear-gradient(120deg, #0a367b, var(--sidebar));
+  }
+  .admin-overview .content-grid .stat-rate { grid-column: span 4; background: linear-gradient(145deg, #fff, #e8f2ff); }
+  .admin-overview .content-grid .stat-verified { background: #f3fcf8; border-color: #d3ebdf; }
+  .admin-overview .content-grid .stat-duplicate { background: #fff5f8; border-color: #f3dae4; }
+  .admin-overview .content-grid .stat-value { color: #102b49; font-size: clamp(26px, 3vw, 42px); }
+  .admin-overview .content-grid .stat-total :is(.stat-label, .stat-note) { color: #eef6ff; }
+  .admin-overview .content-grid .stat-total .stat-bar { background: #ffffff35; }
+  .admin-overview .content-grid .stat-total .stat-value { color: #fff; font-size: clamp(36px, 5vw, 58px); }
+  .admin-overview .stat-rate .stat-icon { color: #1859ae; background: #dbeaff; font-size: 19px; font-weight: 800; }
+  .admin-overview .stat-head { align-items: center; }
+  .admin-overview .stat-bar { margin-top: auto; }
+  .admin-overview .dashboard-charts { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 14px; }
+  .admin-overview .dashboard-charts .panel {
+    align-self: stretch;
+    border: 1px solid #dce7f5;
+    border-radius: 20px;
+    padding: clamp(14px, 2vw, 24px);
+    box-shadow: 0 12px 26px -22px #123e7875;
+  }
+  .admin-overview .dashboard-charts .panel-title { color: #102b49; font-size: 17px; }
+  .admin-overview .panel-caption { background: #edf5ff; color: #225390; }
+  .admin-overview .outcome-row { margin: 22px 0 0; font-size: 14px; }
+  .admin-overview .outcome-track { height: 12px; background: #eef0f6; }
+  .admin-overview .outcome-track span { border-radius: inherit; background: linear-gradient(90deg, #15795c, #32ae81); }
+  .admin-overview .outcome-track .duplicate-fill { background: linear-gradient(90deg, #a63861, #db6489); }
+  .admin-overview .daily-counts { gap: 3px; color: #214979; }
+  @media (max-width: 1050px) {
+    .admin-overview .content-grid .stat-card { grid-column: span 6; }
+  }
+  @media (max-width: 760px) {
+    .admin-overview .dashboard-charts { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 460px) {
+    .admin-overview .content-grid :is(.stat-total, .stat-rate) { grid-column: 1 / -1; }
+    .admin-overview .content-grid .stats { gap: 8px; }
+    .admin-overview .stat-head { flex-wrap: wrap; gap: 7px; }
+  }
+  .staff-records .staff-pie-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 14px 0 20px; }
+  .staff-records .staff-pie-section { min-width: 0; padding: clamp(12px, 2vw, 20px); border: 1px solid #dce7f5; border-radius: 16px; background: #f5f9ff; }
+  .staff-pie-section h3 { margin: 0 0 14px; color: #102b49; font-size: 16px; }
+  .staff-pie-layout { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 420px); align-items: center; gap: clamp(12px, 4vw, 40px); }
+  .staff-pie-chart { width: 100%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 5px 14px #0a367b25; }
+  .staff-pie-legend { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+  .staff-pie-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .staff-pie-legend li::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--slice-color); }
+  .staff-pie-legend span { overflow-wrap: anywhere; }
+  .staff-pie-legend strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (min-width: 1280px) {
+    .staff-records .staff-pie-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .staff-pie-layout { grid-template-columns: minmax(90px, 140px) minmax(0, 1fr); gap: 16px; }
+  }
+  @media (max-width: 530px) {
+    .staff-pie-layout { grid-template-columns: minmax(0, 1fr); }
+    .staff-pie-chart { max-width: 148px; justify-self: center; }
+  }
+</style>
 <script src="record-pagination.js" defer></script>
-<script src="operational-settings.js" defer></script>
+<script src="operational-settings.js?v=cash-out-pie" defer></script>
 </head>
 <body>
 <div class="app">
@@ -563,14 +659,31 @@
   <main class="main">
     <div id="admin-topbar-root" data-welcome="Welcome back!"></div>
 
-    <div class="page">
+    <div class="page admin-overview">
       <div class="page-banner">
         <h1 id="adminDashTitle">Admin Dashboard</h1>
-        <p style="position:relative;z-index:1;margin-top:8px;color:#E0EAFF;font-size:13px;">Account totals and transaction performance at a glance.</p>
+        <p>Account totals and transaction performance at a glance.</p>
       </div>
 
       <div class="content-grid">
         <section class="stats" aria-label="Summary statistics">
+          <article class="stat-card stat-total">
+            <div class="stat-head">
+              <div class="stat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div>
+              <span class="stat-label">Total Transactions</span>
+            </div>
+            <strong class="stat-value" id="dashTotalTx">0</strong>
+            <small class="stat-note">Verified transactions and blocked duplicates</small>
+            <div class="stat-bar tx" aria-hidden="true"><span id="dashTxBar" style="width:0%"></span></div>
+          </article>
+          <article class="stat-card stat-rate">
+            <div class="stat-head">
+              <div class="stat-icon" aria-hidden="true">%</div>
+              <span class="stat-label">Verification Rate</span>
+            </div>
+            <strong class="stat-value" id="dashRate">0%</strong>
+            <small class="stat-note">Verified / all active transactions</small>
+          </article>
           <article class="stat-card">
             <div class="stat-head">
               <div class="stat-icon admins" aria-hidden="true">
@@ -584,7 +697,7 @@
               <span class="stat-label">Total Admins</span>
             </div>
             <strong class="stat-value" id="dashTotalAdmins">0</strong>
-            <small class="stat-note">System administrators</small>
+
           </article>
 
           <article class="stat-card">
@@ -601,17 +714,7 @@
               <span class="stat-label">Total Staff</span>
             </div>
             <strong class="stat-value" id="dashTotalStaff">0</strong>
-            <small class="stat-note">Staff accounts</small>
-          </article>
 
-          <article class="stat-card stat-total">
-            <div class="stat-head">
-              <div class="stat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div>
-              <span class="stat-label">Total Transactions</span>
-            </div>
-            <strong class="stat-value" id="dashTotalTx">0</strong>
-            <small class="stat-note">Verified transactions and blocked duplicates</small>
-            <div class="stat-bar tx" aria-hidden="true"><span id="dashTxBar" style="width:0%"></span></div>
           </article>
 
           <article class="stat-card stat-duplicate">
@@ -620,7 +723,7 @@
               <span class="stat-label">Duplicates Blocked</span>
             </div>
             <strong class="stat-value" id="dashDup">0</strong>
-            <small class="stat-note">Repeated references prevented</small>
+
             <div class="stat-bar dup" aria-hidden="true"><span id="dashDupBar" style="width:0%"></span></div>
           </article>
           <article class="stat-card stat-verified" aria-label="Verified Transactions">
@@ -629,10 +732,27 @@
               <span class="stat-label">Successfully Verified</span>
             </div>
             <strong class="stat-value" id="dashVerified">0</strong>
-            <small class="stat-note">Verified Transactions</small>
+
             <div class="stat-bar" aria-hidden="true"><span id="dashVerifiedBar" style="width:0%"></span></div>
           </article>
-          <article class="stat-card"><div class="stat-head"><span class="stat-label">Verification Rate</span></div><strong class="stat-value" id="dashRate">0%</strong><small class="stat-note">Verified / all active transactions</small></article>
+        </section>
+        <section class="panels dashboard-charts" id="dashboardCharts" aria-label="Transaction charts" hidden>
+          <article class="panel" aria-labelledby="outcomesTitle">
+            <h2 class="panel-title" id="outcomesTitle">Transaction outcomes</h2>
+            <div class="outcome-row">
+              <span>Verified</span><strong id="outcomeVerified"></strong>
+              <div class="outcome-track" aria-hidden="true"><span id="outcomeVerifiedBar"></span></div>
+            </div>
+            <div class="outcome-row">
+              <span>Duplicates blocked</span><strong id="outcomeDuplicate"></strong>
+              <div class="outcome-track" aria-hidden="true"><span class="duplicate-fill" id="outcomeDuplicateBar"></span></div>
+            </div>
+          </article>
+          <article class="panel" aria-labelledby="trendTitle">
+            <div class="panel-heading"><h2 class="panel-title" id="trendTitle">Daily transactions</h2><span class="panel-caption">Last 7 days</span></div>
+            <canvas id="dailyTransactionGraph" width="700" height="200" aria-hidden="true"></canvas>
+            <ol class="daily-counts" id="dailyTransactionCounts" aria-label="Daily transaction counts by receipt date"></ol>
+          </article>
         </section>
 
 
@@ -645,7 +765,7 @@
 
 <script src="supabase.vendor.js"></script>
 <script src="supabase-config.js"></script>
-<script src="supabase-api.js"></script>
+<script src="supabase-api.js?v=claim-date-compat"></script>
 <script src="admin-sidebar.js?v=20261012-system-logs-sidebar"></script>
 <script src="admin-topbar.js?v=20261012-system-logs-sidebar"></script>
 <script src="sidebar.js"></script>
@@ -659,9 +779,71 @@
     titleEl.textContent = 'Admin Dashboard';
   }
 
+  function renderCharts(data) {
+    ['Verified', 'Duplicate'].forEach(function (outcome) {
+      var count = outcome === 'Verified' ? data.verifiedTransactions : data.duplicateBlocked;
+      document.getElementById('outcome' + outcome).textContent = count.toLocaleString();
+      document.getElementById('outcome' + outcome + 'Bar').style.width =
+        (data.totalTransactions ? count / data.totalTransactions * 100 : 0) + '%';
+    });
+
+    var counts = document.getElementById('dailyTransactionCounts');
+    var graph = document.getElementById('dailyTransactionGraph');
+    var context = graph.getContext('2d');
+    var max = Math.max(1, ...data.transactions.map(function (day) { return day.count; }));
+    var dateLabel = new Intl.DateTimeFormat('en-PH', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+    var points = data.transactions.map(function (day, index) {
+      var item = document.createElement('li');
+      var time = document.createElement('time');
+      time.dateTime = day.txnDate;
+      time.textContent = dateLabel.format(new Date(day.txnDate + 'T00:00:00Z'));
+      var value = document.createElement('strong');
+      value.textContent = day.count.toLocaleString();
+      item.append(time, value);
+      counts.appendChild(item);
+      return [(index + .5) * graph.width / data.transactions.length, 190 - day.count / max * 180];
+    });
+
+    if (context) {
+      var area = context.createLinearGradient(0, 10, 0, 190);
+      area.addColorStop(0, 'rgba(23, 101, 213, .30)');
+      area.addColorStop(1, 'rgba(23, 101, 213, 0)');
+      context.beginPath();
+      context.moveTo(points[0][0], 190);
+      points.forEach(function (point) { context.lineTo(...point); });
+      context.lineTo(points[points.length - 1][0], 190);
+      context.closePath();
+      context.fillStyle = area;
+      context.fill();
+      context.strokeStyle = '#dce5ef';
+      [10, 100, 190].forEach(function (y) {
+        context.beginPath();
+        context.moveTo(0, y);
+        context.lineTo(graph.width, y);
+        context.stroke();
+      });
+      context.beginPath();
+      points.forEach(function (point, index) {
+        if (index === 0) context.moveTo(...point);
+        else context.lineTo(...point);
+      });
+      context.strokeStyle = '#1765d5';
+      context.lineWidth = 4;
+      context.stroke();
+      context.fillStyle = '#1765d5';
+      points.forEach(function (point) {
+        context.beginPath();
+        context.arc(point[0], point[1], 6, 0, Math.PI * 2);
+        context.fill();
+      });
+    }
+    document.getElementById('dashboardCharts').hidden = false;
+  }
+
   async function loadDashboard() {
     try {
       var data = await GcordAPI.getDashboardSummary();
+      renderCharts(data);
       document.getElementById('dashTotalAdmins').textContent = String(data.totalAdmins);
       document.getElementById('dashTotalStaff').textContent = String(data.totalStaff);
       document.getElementById('dashTotalTx').textContent = Number(data.totalTransactions).toLocaleString();

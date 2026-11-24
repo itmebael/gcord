@@ -298,14 +298,15 @@
   }
 </style>
   <link rel="stylesheet" href="responsive.css" />
+<script src="form-validation.js" defer></script>
+<script src="record-pagination.js" defer></script>
+<script src="operational-settings.js" defer></script>
 </head>
 <body>
 <div class="app">
   <div id="sidebar-root"></div>
 
   <main class="main">
-    <div id="admin-topbar-root"></div>
-
     <div class="page admin-profile">
       <header class="page-banner">
         <p class="workspace-kicker">YOUR WORKSPACE</p>
@@ -436,7 +437,6 @@
 <script src="supabase-config.js"></script>
 <script src="supabase-api.js"></script>
 <script src="admin-sidebar.js?v=20261012-system-logs-sidebar"></script>
-<script src="admin-topbar.js?v=20261012-system-logs-sidebar"></script>
 <script src="sidebar.js"></script>
 <script>
 (function () {
@@ -637,7 +637,7 @@
 
     submitBtn.disabled = true;
     try {
-      await GcordAPI.changePassword(current.value, next.value);
+      await GcordAPI.changePassword(current.value, next.value, confirm.value);
       document.getElementById('passwordForm').reset();
       document.querySelectorAll('#passwordForm .field').forEach(function (field) {
         field.classList.remove('invalid');

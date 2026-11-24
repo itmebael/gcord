@@ -142,9 +142,57 @@
   }
   .transaction-toolbar {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 22px;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 14px;
+    border: 1px solid #d9e0f4;
+    border-radius: 14px;
+    background: #f8faff;
+  }
+  .transaction-toolbar .search-box { flex: 1 0 100%; flex-direction: row; margin: 0; }
+  .transaction-toolbar .search-box input { min-height: 0; }
+  .transaction-toolbar > .transaction-field {
+    display: grid;
+    flex: 1 1 145px;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .transaction-toolbar .transaction-field[hidden] { display: none; }
+  .transaction-toolbar .transaction-field :is(input, select),
+  .transaction-toolbar .transaction-reset,
+  .transaction-pager button {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #bbccee;
+    border-radius: 10px;
+    background: #fff;
+    color: #152b53;
+    font: inherit;
+    font-size: 14px;
+  }
+  .transaction-toolbar .transaction-field :is(input, select) { width: 100%; min-width: 0; }
+  .transaction-toolbar .transaction-reset, .transaction-pager button { cursor: pointer; font-weight: 700; }
+  .transaction-pager button:disabled { opacity: .45; cursor: default; }
+  .transaction-pager button:not(:disabled):hover, .transaction-reset:hover { background: #eef2ff; }
+  .transaction-toolbar :is(input, select, button):focus-visible, .transaction-pager button:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
+  }
+  .transaction-pager { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; }
+  #transactionPageLabel { text-align: center; color: #475569; font-size: 13px; font-weight: 700; }
+  .transaction-shell .transaction-empty { min-width: 0; grid-template-columns: 1fr; padding: 18px; }
+  .transaction-error { color: #b42318; }
+  @media (max-width: 520px) {
+    .transaction-toolbar { gap: 10px; padding: 10px; }
+    .transaction-toolbar .transaction-reset { width: 100%; }
+    .transaction-pager { justify-content: center; flex-wrap: wrap; }
   }
   .icon-button {
     width: 38px;
@@ -239,7 +287,7 @@
   }
   .transaction-row {
     display: grid;
-    grid-template-columns: minmax(100px, 1.1fr) minmax(120px, 1fr) minmax(92px, .9fr) minmax(92px, .8fr) minmax(90px, .8fr) minmax(90px, .8fr) minmax(100px, .8fr) minmax(78px, .7fr) minmax(110px, .85fr);
+    grid-template-columns: minmax(128px, 1.1fr) minmax(120px, 1fr) minmax(92px, .9fr) minmax(92px, .8fr) minmax(90px, .8fr) minmax(90px, .8fr) minmax(100px, .8fr) minmax(78px, .7fr) minmax(150px, .85fr);
     align-items: center;
     min-height: 70px;
     padding: 10px 12px;
@@ -257,14 +305,15 @@
     color: #252734;
     text-transform: uppercase;
   }
-  .transaction-row:not(.head) { min-width: 980px; }
-  .transaction-row.head { min-width: 980px; }
+  .transaction-row:not(.head) { min-width: 1050px; }
+  .transaction-row.head { min-width: 1050px; }
   .ref-code {
     font-size: 13px;
     line-height: 1.05;
     color: #30364b;
     overflow-wrap: anywhere;
   }
+  .ref-code .transaction-reference { font-weight: 650; font-variant-numeric: tabular-nums; }
   .amount {
     font-size: 14px;
     color: #27304d;
@@ -316,8 +365,21 @@
   }
   .view-details { justify-content: center; white-space: nowrap; }
   .transaction-ops { display: flex; justify-content: center; gap: 6px; }
-  .transaction-op { width: 34px; height: 34px; display: inline-grid; place-items: center; border: 1px solid #d5e0ef; border-radius: 10px; background: #fff; color: #1d4ed8; cursor: pointer; }
-  .transaction-op.delete { color: #b42318; }
+  .transaction-op { width: 34px; height: 34px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; padding: 0; border: 1px solid #d5e0ef; border-radius: 10px; background: #fff; color: #1d4ed8; cursor: pointer; }
+  .staff-ui .transaction-view .transaction-op.delete {
+    width: auto;
+    padding: 0 10px;
+    gap: 6px;
+    color: #b42318;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .transaction-op svg { flex-shrink: 0; }
+  @media (max-width: 520px) {
+    .staff-ui .transaction-view .actions-cell:has(.transaction-ops) { grid-column: 1 / -1; }
+  }
   .transaction-op:hover { background: #eff6ff; }
   .transaction-row.deleted-row { background: #fff8f7; }
   .transaction-category-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 10px; }
@@ -799,16 +861,27 @@
           <div class="transaction-stat"><span>TOTAL CASH-OUT</span><strong id="statCashOut">₱0.00</strong></div>
         </div>
 
-        <label class="search-box">
-          <svg width="19" height="19" fill="none" stroke="#111827" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="transactionSearch" type="search" placeholder="Search transactions" aria-label="Search transactions">
-        </label>
-        <label class="transaction-user-filter" id="transactionUserFilterWrap" hidden>
-          Filter by user
-          <select id="transactionUserFilter" aria-label="Filter transactions by user">
-            <option value="all">All users</option>
-          </select>
-        </label>
+        <div class="transaction-toolbar" role="group" aria-label="Transaction filters">
+          <label class="search-box">
+            <svg width="19" height="19" fill="none" stroke="#111827" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="transactionSearch" type="search" placeholder="Search transactions" aria-label="Search transactions">
+          </label>
+          <label class="transaction-field transaction-user-filter" id="transactionUserFilterWrap" hidden>
+            Filter by user
+            <select id="transactionUserFilter" aria-label="Filter transactions by user">
+              <option value="all">All users</option>
+            </select>
+          </label>
+          <label class="transaction-field">
+            Transaction date
+            <input type="date" id="transactionDateFilter">
+          </label>
+          <label class="transaction-field">
+            Transaction month
+            <input type="month" id="transactionMonthFilter">
+          </label>
+          <button type="button" class="transaction-reset" id="transactionFilterReset">Reset filters</button>
+        </div>
 
         <div class="transaction-notice" id="transactionNotice" role="status" aria-live="polite" hidden></div>
         <div class="transaction-category-heading"><div class="table-title" id="transactionTableTitle">All Transactions</div><span id="transactionCountLabel">0 transactions</span></div>
@@ -820,10 +893,16 @@
             <div>Time</div>
             <div>Amount</div>
             <div>Status</div>
-            <div>Date Claimed</div><div>View Details</div>
+            <div>Date Claimed</div>
+            <div>View Details</div>
             <div>Actions</div>
           </div>
         </div>
+        <nav class="transaction-pager" id="transactionPager" aria-label="Transaction pages" hidden>
+          <button type="button" id="transactionPrevious" disabled>Previous</button>
+          <span id="transactionPageLabel" aria-live="polite"></span>
+          <button type="button" id="transactionNext" disabled>Next</button>
+        </nav>
       </div>
     </section>
   </main>
@@ -831,7 +910,7 @@
 <script src="supabase.vendor.js"></script>
 <script src="supabase-loader.js"></script>
 <script src="supabase-config.js"></script>
-<script src="supabase-api.js"></script>
+<script src="supabase-api.js?v=claim-date-compat"></script>
 <script src="transactions.js"></script>
 <script src="entry-validation.js"></script>
 <script src="staff-dashboard.js"></script>
@@ -850,6 +929,7 @@
   const views = document.querySelectorAll('[data-view]');
   const transactionSearch = document.getElementById('transactionSearch');
   const transactionTable = document.getElementById('transactionTable');
+  const transactionTableHead = transactionTable.querySelector('.head');
   const transactionUserFilter = document.getElementById('transactionUserFilter');
   const transactionUserFilterWrap = document.getElementById('transactionUserFilterWrap');
   const isAdminUser = GcordAPI.isAdmin(currentUser);
@@ -872,11 +952,7 @@
 
   let transactionPage = 1;
   let transactionFilterKey = '';
-  const transactionControls = document.createElement('div');
-  transactionControls.className = 'transaction-toolbar';
-  transactionControls.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;padding:16px;align-items:center';
-  transactionControls.innerHTML = '<label>Transaction date <input type="date" id="transactionDateFilter"></label><label>Transaction month <input type="month" id="transactionMonthFilter"></label><button type="button" id="transactionFilterReset">Reset filters</button><button type="button" id="transactionPrevious">Previous</button><span id="transactionPageLabel" aria-live="polite"></span><button type="button" id="transactionNext">Next</button>';
-  transactionTable.before(transactionControls);
+  const transactionPager = document.getElementById('transactionPager');
   ['transactionDateFilter', 'transactionMonthFilter'].forEach(id => document.getElementById(id).addEventListener('change', applyTransactionFilters));
   document.getElementById('transactionFilterReset').addEventListener('click', () => {
     ['transactionDateFilter', 'transactionMonthFilter'].forEach(id => document.getElementById(id).value = '');
@@ -911,6 +987,7 @@
     const pages = Math.max(1, Math.ceil(shown / 10));
     transactionPage = Math.max(1, Math.min(transactionPage, pages));
     matchingRows.slice((transactionPage - 1) * 10, transactionPage * 10).forEach(row => { row.hidden = false; });
+    transactionPager.hidden = pages === 1;
     document.getElementById('transactionPageLabel').textContent = 'Page ' + transactionPage + ' of ' + pages;
     document.getElementById('transactionPrevious').disabled = transactionPage === 1;
     document.getElementById('transactionNext').disabled = transactionPage === pages;
@@ -926,8 +1003,7 @@
     if (!shown) {
       const empty = document.createElement('div');
       empty.className = 'transaction-row transaction-empty';
-      empty.style.minWidth = '0'; empty.style.gridTemplateColumns = '1fr';
-      empty.textContent = query || (isAdminUser && userId !== 'all')
+      empty.textContent = query || date || month || (isAdminUser && userId !== 'all')
         ? 'No transactions match your search and filters.'
         : transactionCategory === 'deleted' ? 'No archived transactions.' : 'No transactions in this category.';
       transactionTable.appendChild(empty);
@@ -991,17 +1067,7 @@
       const activeRows = allTransactionRows.filter((tx) => !tx.isDeleted);
       updateStats(activeRows);
 
-      transactionTable.innerHTML =
-        '<div class="transaction-row head">' +
-          '<div>Ref #</div>' +
-          '<div>Claimant</div>' +
-          '<div>Date</div>' +
-          '<div>Time</div>' +
-          '<div>Amount</div>' +
-          '<div>Status</div>' +
-          '<div>View Details</div>' +
-          '<div>Actions</div>' +
-        '</div>';
+      transactionTable.replaceChildren(transactionTableHead);
 
       allTransactionRows.forEach((tx) => {
         const status = tx.status === 'duplicate' ? 'duplicate' : 'verified';
@@ -1038,7 +1104,10 @@
 
         const refCell = document.createElement('div');
         refCell.className = 'ref-code';
-        refCell.innerHTML = GcordTransactions.formatRefDisplay(tx.ref);
+        const reference = document.createElement('span');
+        reference.className = 'transaction-reference';
+        reference.textContent = tx.ref ? '#' + tx.ref : 'Not recorded';
+        refCell.appendChild(reference);
         if (isAdminUser) {
           const owner = transactionUsersById[String(tx.createdBy)] || ('User #' + (tx.createdBy || 'Unknown'));
           const ownerEl = document.createElement('small');
@@ -1048,7 +1117,7 @@
         }
         const claimantCell = document.createElement('div'); claimantCell.className = 'claimant-cell'; claimantCell.textContent = tx.claimant || 'Not recorded';
         const dateCell = document.createElement('div'); dateCell.className = 'date-cell'; dateCell.textContent = tx.date || 'Not Available';
-        const claimedCell = document.createElement('div'); claimedCell.className = 'claimed-cell'; claimedCell.textContent = tx.dateClaimed || '';
+        const claimedCell = document.createElement('div'); claimedCell.className = 'claimed-cell'; claimedCell.textContent = tx.dateClaimed || 'Not recorded';
         const timeCell = document.createElement('div'); timeCell.className = 'time-cell'; timeCell.textContent = tx.time || 'Not Available';
         const amountCell = document.createElement('div'); amountCell.className = 'amount'; amountCell.textContent = tx.amountLabel || GcordTransactions.formatAmount(tx.amount);
         const statusCell = document.createElement('div'); statusCell.className = 'status-cell';
@@ -1058,7 +1127,7 @@
         const actionsCell = document.createElement('div'); actionsCell.className = 'actions-cell';
         const canManage = isAdminUser || String(tx.createdBy) === String(currentUser.id);
         if (canManage && !tx.isDeleted) {
-          actionsCell.innerHTML = '<div class="transaction-ops"><button class="transaction-op edit-transaction" type="button" aria-label="Edit transaction" title="Edit transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="transaction-op delete delete-transaction" type="button" aria-label="Archive transaction" title="Archive transaction">Archive<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg></button></div>';
+          actionsCell.innerHTML = '<div class="transaction-ops"><button class="transaction-op edit-transaction" type="button" aria-label="Edit transaction" title="Edit transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="transaction-op delete delete-transaction" type="button" aria-label="Archive transaction" title="Archive transaction"><svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>Archive</button></div>';
         } else {
           actionsCell.textContent = tx.isDeleted ? 'Archived' : '—';
         }
@@ -1071,7 +1140,12 @@
       ['overviewTotal', 'overviewVerified', 'overviewDuplicate', 'overviewCashOut', 'overviewRate', 'overviewAverage'].forEach(function (id) {
         document.getElementById(id).textContent = '\u2014';
       });
-      transactionTable.innerHTML = '<div class="transaction-row" style="grid-template-columns:1fr"><div style="color:#DC2626;font-weight:700;">Failed to load transactions: ' + (err.message || err) + '</div></div>';
+      transactionPager.hidden = true;
+      const message = document.createElement('div');
+      message.className = 'transaction-empty transaction-error';
+      message.setAttribute('role', 'alert');
+      message.textContent = 'Failed to load transactions: ' + (err.message || err);
+      transactionTable.replaceChildren(message);
     }
   }
 
@@ -1351,6 +1425,6 @@
     <div class="txn-dialog-actions"><button type="button" data-dialog-close="deleteReasonDialog">Cancel</button><button class="danger" type="submit">Save</button></div>
   </form>
 </dialog>
-<script src="staff-account-menu.js"></script>
+<script src="staff-account-menu.js?v=staff-only"></script>
 </body>
 </html>

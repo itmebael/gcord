@@ -13,7 +13,7 @@ const vm = require('node:vm');
   vm.createContext(context);
   vm.runInContext(api.slice(api.indexOf('  async function updateTransaction(id,'), api.indexOf('  async function softDeleteTransaction(')), context);
   const elements = {};
-  for (const id of ['editRef', 'editRecipient', 'editClaimantName', 'editNumber', 'editAmount', 'editDate', 'editTime', 'editStatus', 'editSource', 'editNotes', 'editTransactionError', 'editTransactionHelp', 'editClaimantDialog', 'editClaimantForm']) {
+  for (const id of ['editSender', 'editSenderNumber', 'editRef', 'editRecipient', 'editClaimantName', 'editNumber', 'editAmount', 'editDate', 'editTime', 'editStatus', 'editSource', 'editNotes', 'editTransactionError', 'editTransactionHelp', 'editClaimantDialog', 'editClaimantForm']) {
     elements[id] = { value: '', addEventListener(type, handler) { this[type] = handler; },
       showModal() { this.open = true; }, close() { this.open = false; } };
   }
@@ -47,12 +47,12 @@ const vm = require('node:vm');
   // Mock controls coerce values to strings like real HTML inputs.
   Object.values(elements).forEach(el => { el.value = String(el.value); });
   await elements.editClaimantForm.submit(event);
-  assert.equal(request.name, 'app_edit_transaction');
-  assert.equal(request.args.p_ref_no, '0012345678901');
-  assert.equal(request.args.p_recipient_name, 'Corrected owner');
-  assert.equal(request.args.p_claimant_name, 'Corrected claimant');
-  assert.equal(request.args.p_amount, 1234.56);
-  assert.equal(request.args.p_txn_time, '20:30:00');
+  assert.equal(request.name, 'app_edit_transaction_parties');
+  assert.equal(request.args.p_details.ref, '0012345678901');
+  assert.equal(request.args.p_details.recipient, 'Corrected owner');
+  assert.equal(request.args.p_details.claimant, 'Corrected claimant');
+  assert.equal(Number(request.args.p_details.amount), 1234.56);
+  assert.equal(request.args.p_details.time, '20:30:00');
   assert.equal(reloads, 1);
   assert.equal(elements.editClaimantDialog.open, false);
   assert.equal(button.disabled, false);
@@ -67,7 +67,8 @@ const vm = require('node:vm');
   await assert.rejects(context.updateTransaction('30', {}), /edit_transaction_details.sql/);
   context.isAdminUser = false;
   click();
-  assert.equal(elements.editRef.disabled, true);
+  assert.equal(elements.editRef.readOnly, true);
+  assert.equal(elements.editDate.readOnly, true);
   assert.equal(elements.editAmount.disabled, true);
   assert.equal(elements.editStatus.disabled, true);
   for (const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);

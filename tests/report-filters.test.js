@@ -20,6 +20,7 @@ const fixtures = [
   { id: 5, created_at: '2026-09-16T16:00:00Z', txn_date: '2026-09-17', created_by_user_id: 8, status: 'verified' }
 ];
 const results = [];
+let hasClaimDate = true;
 const context = {
   Date: Clock, Intl, Event: class { constructor(type) { this.type = type; } },
   CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
@@ -30,14 +31,20 @@ const context = {
   __gcordSb: {
     rpc: async () => ({ data: 7 }),
     from() {
+      let selectedColumns;
       const filters = [];
       return {
-        select(columns) { assert(columns.includes('created_at')); return this; },
+        select(columns) { assert(columns.includes('created_at')); selectedColumns = columns; return this; },
         eq(key, value) { filters.push(row => row[key] === value); return this; },
-        gte(key, value) { assert.equal(key, 'created_at'); filters.push(row => context.GcordAPI.parseDatabaseTimestamp(row[key]) >= new Date(value)); return this; },
-        lt(key, value) { assert.equal(key, 'created_at'); filters.push(row => context.GcordAPI.parseDatabaseTimestamp(row[key]) < new Date(value)); return this; },
+        gte(key, value) { assert.equal(key, 'created_at'); filters.push(row => context.GcordAPI.parseDatabaseTimestamp(row[key]) >= context.GcordAPI.parseDatabaseTimestamp(value)); return this; },
+        lt(key, value) { assert.equal(key, 'created_at'); filters.push(row => context.GcordAPI.parseDatabaseTimestamp(row[key]) < context.GcordAPI.parseDatabaseTimestamp(value)); return this; },
         order() { return this; },
-        async range(start, end) { return { data: fixtures.filter(row => filters.every(fn => fn(row))).slice(start, end + 1) }; }
+        async range(start, end) {
+          if (!hasClaimDate && selectedColumns.includes('claimed_at')) {
+            return { error: { code: '42703', message: 'column transactions.claimed_at does not exist' } };
+          }
+          return { data: fixtures.filter(row => filters.every(fn => fn(row))).slice(start, end + 1) };
+        }
       };
     }
   }
@@ -67,5 +74,11 @@ for (const file of ['supabase-api.js', 'report-trend.js']) vm.runInContext(fs.re
   assert.equal(results.at(-1).dates.end, '2026-09-16', 'Refresh retains custom dates');
   await trend.load('Custom', { from: '2026-01-01', to: '2026-01-01' });
   assert.equal(results.at(-1).rows.length, 0);
+  hasClaimDate = false;
+  const staffRows = await context.GcordAPI.listTransactions({
+    userId: 7, includeDeleted: true, useRecordedDate: true, fromDate: '2026-09-17', toDate: '2026-09-17'
+  });
+  assert.deepEqual(Array.from(staffRows, row => Number(row.id)), [2, 3]);
+  assert(staffRows.every(row => row.dateClaimed === null));
   console.log('Report filters: Manila day boundaries, presets, custom dates, refresh, chart counts, and user isolation PASS');
 })().catch(error => { console.error(error); process.exitCode = 1; });

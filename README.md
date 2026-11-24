@@ -28,3 +28,13 @@ returns HTTP 501 for scan requests. Use `npm start` to enable cloud scanning.
 
 For Vercel, configure those environment variables in the project settings.
 Vercel runs the existing `api/roboflow-workflow.js` function directly.
+
+## Apply the system revisions
+
+See [the 37-item revision and verification report](database/REVISION_STATUS_20261117.md) for current implementation status, database changes, test results, and outstanding live checks. The November 17 pass enables monthly archiving for new policies and records automatic archives with a distinct system audit event while preserving saved administrator policies.
+
+Run [database/APPLY_ALL_REVISIONS.sql](database/APPLY_ALL_REVISIONS.sql) in the existing Supabase project, then deploy the revised files together. Follow [database/APPLY_REVISIONS.md](database/APPLY_REVISIONS.md) for backend keys, Google callback configuration and automatic archiving/log retention. Never run the destructive base schema on an existing database.
+
+Secure scanning now also requires SUPABASE_SERVICE_ROLE_KEY on the server. Use .env.example as the variable template; keep real keys in .env.local or the deployment environment. Scanned references are bound to a single-use backend extraction proof. Image recognition does not prove payment authenticity; receipts remain flagged for verification.
+
+Run npm test for regression/PostgreSQL checks and npm run test:browser for headless Edge acceptance checks. npm run build:sql regenerates the migration bundle.

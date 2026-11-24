@@ -58,7 +58,7 @@ byName('number').input.value = '09123456789';
 for (const recipient of ['123456', 'MARIA2', 'Owner@Name', '***', 'Maria Santos.', 'Maria-Santos', "O'Connor", 'JE\u2022\u2022O D']) {
   byName('recipient').input.value = recipient;
   assert.strictEqual(context.validatePayload(values, form), false);
-  assert.ok(byName('recipient').error.textContent.includes('Owner name'));
+  assert.ok(byName('recipient').error.textContent.includes('Sender name'));
 }
 for (const recipient of ['María Santos', 'JE**O D', 'J*** S**']) {
   byName('recipient').input.value = recipient;

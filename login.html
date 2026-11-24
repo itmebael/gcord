@@ -1019,6 +1019,8 @@
 </style>
 <link rel="stylesheet" href="verified-auth.css">
   <link rel="stylesheet" href="responsive.css" />
+<script src="form-validation.js" defer></script>
+<script src="record-pagination.js" defer></script>
 </head>
 <body>
 
@@ -1289,7 +1291,7 @@
         <input type="text" id="suLastName" name="last_name" class="name-input" autocomplete="family-name" maxlength="80" required placeholder="Last Name">
       </div>
       <div class="field">
-        <label for="suMiddleName">Middle Name <span class="required-mark" aria-label="required">*</span></label>
+        <label for="suMiddleName">Middle Name (optional)</label>
         <input type="text" id="suMiddleName" name="middle_name" class="name-input" autocomplete="additional-name" maxlength="80" placeholder="Middle Name (optional)">
       </div>
     </div>
@@ -1882,7 +1884,8 @@ function togglePwd() {
         address: GcordSignupLocation.getValues(),
         email: email,
         phone: document.getElementById('suPhone').value.trim(),
-        password: password
+        password: password,
+        confirm_password: confirmPassword
       });
 
       document.getElementById('suPassword').value = '';
@@ -1906,7 +1909,7 @@ function togglePwd() {
 <script>
 (function () {
   const session = window.GcordAPI && GcordAPI.getSession();
-  if (session && session.id && session.session_token) {
+  if (session && session.id && session.session_token && !/[?&](?:code|google|error)=/.test(location.search || '')) {
     const admin = GcordAPI.isAdmin(session);
     window.location.replace(admin ? 'admin-dashboard.html' : 'dashboard.html');
     return;

@@ -150,8 +150,8 @@
     setInterval(check, 5000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchApproval);
-  else watchApproval();
+  if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchApproval);
+  else if (typeof document !== 'undefined') watchApproval();
 
   function formatAmount(value) {
     var n = Number(value) || 0;
@@ -263,6 +263,8 @@
     return {
       id: String(row.id),
       ref: row.ref_no,
+      sender: row.sender_name || '',
+      senderNumber: row.sender_number || '',
       recipient: row.recipient_name,
       claimant: row.claimant_name || null,
       number: row.recipient_number,
@@ -275,6 +277,9 @@
       recordedDate: formatRecordedDate(row.created_at),
       recordedTime: formatRecordedTime(row.created_at),
       status: row.status === 'duplicate' ? 'duplicate' : 'verified',
+      receiptVerification: row.receipt_verification_status || 'requires_verification',
+      editCount: Number(row.edit_count) || 0,
+      dateClaimed: row.claimed_at ? formatRecordedDate(row.claimed_at) : null,
       isDeleted: row.is_deleted === true,
       deletedAt: row.deleted_at || null,
       deletedBy: row.deleted_by_user_id == null ? null : String(row.deleted_by_user_id),
@@ -347,52 +352,12 @@
         full_name: row.full_name,
         phone: row.phone,
         role: row.role,
+        verification_status: row.verification_status || 'verified',
         session_token: row.session_token
       });
     }
 
-    // Fallback if RLS migration not applied yet
-    var byEmail = await sb
-      .from('users')
-      .select('id,username,email,password_hash,first_name,last_name,full_name,phone,role,status,verification_status')
-      .eq('email', id)
-      .maybeSingle();
-    var user = byEmail.data;
-    if (!user) {
-      var byUser = await sb
-        .from('users')
-        .select('id,username,email,password_hash,first_name,last_name,full_name,phone,role,status,verification_status')
-        .eq('username', id)
-        .maybeSingle();
-      if (byUser.error) throw byUser.error;
-      user = byUser.data;
-    } else if (byEmail.error) {
-      throw byEmail.error;
-    }
-
-    if (!user) throw new Error(rpc.error ? ('Login failed. Run database/rls_privacy.sql in Supabase. (' + rpc.error.message + ')') : 'Account not found.');
-    if (user.status !== 'active') throw new Error('This account is inactive.');
-    if (user.verification_status !== 'verified') {
-      throw new Error('Account is not verified yet. Wait for Admin approval.');
-    }
-
-    var ok = await verifyPassword(pwd, user.password_hash);
-    if (!ok) throw new Error('Incorrect password.');
-
-    await sb.from('users').update({ last_login_at: new Date().toISOString() }).eq('id', user.id);
-    await sb.from('system_logs').insert({
-      actor_user_id: user.id,
-      actor_name: user.full_name || (user.first_name + ' ' + user.last_name).trim(),
-      actor_role: user.role,
-      action_code: 'login',
-      message: user.role === 'staff'
-        ? 'Staff ' + (user.full_name || user.first_name) + ' logged in'
-        : 'Admin logged in',
-      status: 'success',
-      icon: 'login'
-    });
-
-    return setSession(user);
+    throw new Error('Sign-in is unavailable: ' + (rpc.error && rpc.error.message || 'no session was returned') + '. Please contact your administrator.');
   }
 
   async function logout() {
@@ -400,17 +365,6 @@
     try {
       if (user && user.session_token) {
         await requireClient().rpc('app_logout');
-      } else if (user) {
-        var sb = requireClient();
-        await sb.from('system_logs').insert({
-          actor_user_id: user.id,
-          actor_name: user.full_name,
-          actor_role: user.role,
-          action_code: 'logout',
-          message: (user.full_name || user.username) + ' logged out',
-          status: 'success',
-          icon: 'logout'
-        });
       }
     } catch (e) { /* ignore */ }
     clearSession();
@@ -419,7 +373,7 @@
   async function listUsers(filters) {
     var sb = requireClient();
     var q = sb.from('users').select(
-      'id,username,email,first_name,last_name,middle_initial,middle_name,extension_name,full_name,phone,role,status,age,birthday,valid_id_url,face_capture_url,verification_status,verified_at,created_at,last_login_at'
+      'id,username,email,first_name,last_name,middle_initial,middle_name,extension_name,full_name,phone,role,status,age,birthday,valid_id_url,face_capture_url,verification_status,verified_at,rejection_reason,rejected_at,created_at,last_login_at'
     ).order('created_at', { ascending: false, nullsFirst: false })
       .order('id', { ascending: false });
     if (filters && filters.role && filters.role !== 'all') q = q.eq('role', filters.role);
@@ -530,7 +484,7 @@
     return res.data;
   }
 
-  async function changePassword(currentPassword, newPassword) {
+  async function changePassword(currentPassword, newPassword, confirmPassword) {
     var session = getSession();
     if (!session || !session.id) throw new Error('Please sign in again.');
 
@@ -538,71 +492,15 @@
     var next = String(newPassword || '');
     if (!current) throw new Error('Current password is required.');
     if (next.length < 8) throw new Error('New password must be at least 8 characters.');
+    if (String(confirmPassword || '') !== next) throw new Error('Passwords do not match.');
     if (current === next) throw new Error('New password must be different from the current password.');
 
     var sb = requireClient();
 
-    // Prefer SQL RPC when available (verifies + updates server-side)
-    var rpc = await sb.rpc('app_change_password', {
-      p_current_password: current,
-      p_new_password: next
-    });
-    if (!rpc.error) {
-      var row = Array.isArray(rpc.data) ? rpc.data[0] : rpc.data;
-      if (row && row.ok === false) {
-        throw new Error(row.message || 'Could not update password.');
-      }
-      try {
-        await sb.from('system_logs').insert({
-          actor_user_id: session.id,
-          actor_name: session.full_name || session.username || 'User',
-          actor_role: session.role || 'staff',
-          action_code: 'change_password',
-          message: 'Password updated for ' + (session.username || session.email || session.id),
-          status: 'success',
-          icon: 'update'
-        });
-      } catch (e) { /* ignore log failures */ }
-      return true;
-    }
-
-    var rpcMsg = String((rpc.error && rpc.error.message) || '');
-    var missingFn = /could not find|does not exist|PGRST202/i.test(rpcMsg);
-    if (!missingFn) {
-      throw new Error(rpcMsg || 'Could not update password.');
-    }
-
-    // Fallback: verify current hash client-side, then update password_hash
-    var res = await sb.from('users')
-      .select('id,password_hash')
-      .eq('id', session.id)
-      .maybeSingle();
-    if (res.error) throw res.error;
-    if (!res.data) throw new Error('Account not found.');
-
-    var ok = await verifyPassword(current, res.data.password_hash);
-    if (!ok) throw new Error('Current password is incorrect.');
-
-    var passwordHash = await hashPassword(next);
-    var upd = await sb.from('users')
-      .update({ password_hash: passwordHash })
-      .eq('id', session.id)
-      .select('id')
-      .single();
-    if (upd.error) throw upd.error;
-
-    try {
-      await sb.from('system_logs').insert({
-        actor_user_id: session.id,
-        actor_name: session.full_name || session.username || 'User',
-        actor_role: session.role || 'staff',
-        action_code: 'change_password',
-        message: 'Password updated for ' + (session.username || session.email || session.id),
-        status: 'success',
-        icon: 'update'
-      });
-    } catch (e) { /* ignore log failures */ }
-
+    var result = await sb.rpc('app_change_password',{p_current_password:current,p_new_password:next,p_confirm_password:confirmPassword});
+    if (result.error) throw result.error;
+    var response = Array.isArray(result.data) ? result.data[0] : result.data;
+    if (!response || response.ok === false) throw new Error(response && response.message || 'Password change was not confirmed.');
     return true;
   }
 
@@ -621,32 +519,22 @@
     return updateUser(id, { status: status });
   }
 
-  async function setUserVerification(id, verificationStatus) {
+  async function setUserVerification(id, verificationStatus, rejectionReason) {
     if (verificationStatus !== 'verified' && verificationStatus !== 'rejected' && verificationStatus !== 'pending') {
       throw new Error('Invalid verification status.');
     }
     if (!isAdmin()) throw new Error('Only Admin can verify accounts.');
     var sb = requireClient();
     var session = getSession();
+    if (verificationStatus === 'rejected' && !String(rejectionReason || '').trim()) throw new Error('A rejection reason is required.');
     var data = {
-      verification_status: verificationStatus,
-      verified_at: verificationStatus === 'verified' ? new Date().toISOString() : null,
-      verified_by_user_id: verificationStatus === 'verified' ? (session && session.id) : null
+      rejection_reason: verificationStatus === 'rejected' ? String(rejectionReason).trim() : null,
+      verification_status: verificationStatus
     };
     var res = await sb.from('users').update(data).eq('id', id)
       .select('id,username,email,first_name,last_name,middle_name,extension_name,full_name,phone,role,status,age,birthday,valid_id_url,face_capture_url,verification_status,verified_at')
       .single();
     if (res.error) throw res.error;
-
-    await sb.from('system_logs').insert({
-      actor_user_id: session ? session.id : null,
-      actor_name: session ? session.full_name : 'Admin',
-      actor_role: session ? session.role : 'admin',
-      action_code: 'verify_account',
-      message: 'Account ' + verificationStatus + ': ' + (res.data.full_name || res.data.email),
-      status: verificationStatus === 'verified' ? 'success' : 'warning',
-      icon: verificationStatus === 'verified' ? 'update' : 'warn'
-    });
 
     return res.data;
   }
@@ -663,39 +551,50 @@
    */
   async function listTransactions(options) {
     options = options || {};
+    if (options.fromDate && options.toDate && options.fromDate > options.toDate) throw new Error('Report end date cannot be earlier than the start date.');
     var sb = requireClient();
     var user = getSession();
-    var q = sb
-      .from('transactions')
-      .select('id,ref_no,recipient_name,claimant_name,recipient_number,amount,txn_date,txn_time,status,source,notes,created_by_user_id,created_at,is_deleted,deleted_at,deleted_by_user_id,deletion_reason,deleted_by_name')
-      .order('created_at', { ascending: false }).order('id', { ascending: false });
+    if (!options.userId && !user) return [];
+    var columns = 'id,ref_no,sender_name,sender_number,recipient_name,claimant_name,recipient_number,amount,txn_date,txn_time,status,source,notes,created_by_user_id,created_at,receipt_verification_status,edit_count,is_deleted,deleted_at,deleted_by_user_id,deletion_reason,deleted_by_name';
+    function buildQuery(includeClaimDate) {
+      var q = sb.from('transactions')
+        .select(includeClaimDate ? columns + ',claimed_at' : columns)
+        .order('created_at', { ascending: false }).order('id', { ascending: false });
 
-    if (options.userId) {
-      q = q.eq('created_by_user_id', options.userId);
-    } else if (!user) {
-      return [];
-    } else if (!isAdmin(user) && !options.all) {
-      // Staff (and any non-admin): only own transactions
-      q = q.eq('created_by_user_id', user.id);
+      if (options.userId) {
+        q = q.eq('created_by_user_id', options.userId);
+      } else if (!isAdmin(user) && !options.all) {
+        // Staff (and any non-admin): only own transactions
+        q = q.eq('created_by_user_id', user.id);
+      }
+
+      if (options.useRecordedDate) {
+        if (options.fromDate) q = q.gte('created_at', manilaDayStartUtc(options.fromDate));
+        if (options.toDate) q = q.lt('created_at', manilaDayStartUtc(nextDateKey(options.toDate)));
+      } else {
+        if (options.fromDate) q = q.gte('txn_date', options.fromDate);
+        if (options.toDate) q = q.lte('txn_date', options.toDate);
+      }
+      if (options.status === 'verified' || options.status === 'duplicate') {
+        q = q.eq('status', options.status);
+      }
+      if (options.deletedOnly) q = q.eq('is_deleted', true);
+      else if (!options.includeDeleted) q = q.eq('is_deleted', false);
+      return q;
     }
 
-    if (options.useRecordedDate) {
-      if (options.fromDate) q = q.gte('created_at', manilaDayStartUtc(options.fromDate));
-      if (options.toDate) q = q.lt('created_at', manilaDayStartUtc(nextDateKey(options.toDate)));
-    } else {
-      if (options.fromDate) q = q.gte('txn_date', options.fromDate);
-      if (options.toDate) q = q.lte('txn_date', options.toDate);
-    }
-    if (options.status === 'verified' || options.status === 'duplicate') {
-      q = q.eq('status', options.status);
-    }
-    if (options.deletedOnly) q = q.eq('is_deleted', true);
-    else if (!options.includeDeleted) q = q.eq('is_deleted', false);
-    // admin → all rows
-
+    var includeClaimDate = true;
+    var q = buildQuery(includeClaimDate);
     var rows = [], offset = 0;
     while (true) {
       var res = await q.range(offset, offset + 499);
+      if (includeClaimDate && res.error &&
+          (res.error.code === '42703' || res.error.code === 'PGRST204') &&
+          /\bclaimed_at\b/i.test(res.error.message || '')) {
+        includeClaimDate = false;
+        q = buildQuery(includeClaimDate);
+        res = await q.range(offset, offset + 499);
+      }
       if (res.error) throw res.error;
       if (!res.data || !res.data.length) break;
       rows = rows.concat(res.data);
@@ -714,6 +613,10 @@
   }
 
   async function updateTransaction(id, details) {
+    if (Object.prototype.hasOwnProperty.call(details, 'sender')) {
+      var revised = await requireClient().rpc('app_edit_transaction_parties', {p_transaction_id:id,p_details:details});
+      if (revised.error) throw revised.error;return revised.data;
+    }
     var result = await requireClient().rpc('app_edit_transaction', {
       p_transaction_id: id,
       p_ref_no: String(details.ref || '').trim(),
@@ -767,7 +670,8 @@
       fromDate: options.fromDate || null,
       toDate: options.toDate || null,
       useRecordedDate: options.useRecordedDate === true,
-      status: status
+      status: status,
+      includeDeleted: options.includeArchived === true
     });
 
     var users = [];
@@ -899,15 +803,6 @@
     var sb = requireClient();
     var user = await requireActiveSession();
     var key = normalizeRef(ref);
-    // Fast path for repeat scans. The RPC also enforces this under a lock so
-    // two tabs scanning the same receipt simultaneously cannot add two rows.
-    var previous = await sb.from('transactions').select('id')
-      .eq('ref_no', key).eq('status', 'duplicate')
-      .eq('created_by_user_id', user.id).order('id', { ascending: true }).limit(1);
-    if (previous.error) throw previous.error;
-    if (previous.data && previous.data.length) {
-      return { transactionId: String(previous.data[0].id), isDuplicate: true, alreadyRecorded: true };
-    }
     var result = await sb.rpc('app_record_duplicate_scan', { p_ref: key });
     if (result.error) {
       if (result.error.code === 'PGRST202' || result.error.code === '42883') {
@@ -930,7 +825,9 @@
     var user = await requireActiveSession();
     var ref = normalizeRef(payload.ref);
     var number = normalizeNumber(payload.number);
-    var amount = Number(String(payload.amount).replace(/[^\d.]/g, '')) || 0;
+    var rawAmount = String(payload.amount || '').trim();
+    if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?$/.test(rawAmount) || Number(rawAmount.replace(/,/g,'')) <= 0) throw new Error('Enter a positive amount with at most two decimal places.');
+    var amount = Number(rawAmount.replace(/,/g,''));
     var existing = await findTransactionByRef(ref);
     var status = existing ? 'duplicate' : 'verified';
 
@@ -951,7 +848,8 @@
       if (/^(\d{4})-(\d{2})-(\d{2})$/.test(rawDate)) txnDate = rawDate;
       else if (!isNaN(parsedDate.getTime())) txnDate = manilaDateKey(parsedDate);
     }
-    if (!txnDate) txnDate = manilaDateKey();
+    if (!txnDate) throw new Error('Transaction date is required.');
+    if (txnDate > manilaDateKey()) throw new Error('Future transaction dates are not allowed.');
 
     if (!txnTime && payload.time) {
       var t = String(payload.time).trim();
@@ -969,6 +867,9 @@
 
     var insert = {
       ref_no: ref,
+      receipt_proof: payload.receipt_proof || null,
+      sender_name: String(payload.sender || (payload.source === 'manual' ? payload.recipient : '') || '').trim() || null,
+      sender_number: String(payload.sender_number || (payload.source === 'manual' ? number : '') || '').trim() || null,
       recipient_name: String(payload.recipient || '').trim().toUpperCase(),
       recipient_number: number,
       amount: amount,
@@ -981,7 +882,7 @@
       matched_transaction_id: existing ? existing.id : null
     };
 
-    var res = await sb.from('transactions').insert(insert).select('*').single();
+    var res = await sb.rpc('app_create_transaction', {p_details:insert});
     if (res.error) {
       if (res.error.code === '42501') {
         // A session can be ended on another device while the scan is being saved.
@@ -991,75 +892,19 @@
       throw res.error;
     }
 
-    if (status === 'duplicate' && existing) {
-      await sb.from('duplicate_events').insert({
-        ref_no: ref,
-        original_transaction_id: existing.id,
-        duplicate_transaction_id: res.data.id,
-        amount: amount,
-        resolved_status: 'blocked'
-      });
-    }
-
-    if (status !== 'duplicate') await sb.from('notifications').insert({
-      user_id: ownerId,
-      category: status === 'duplicate' ? 'alerts' : 'transactions',
-      title: status === 'duplicate' ? 'Duplicate transaction detected' : 'Transaction recorded successfully',
-      body: status === 'duplicate'
-        ? ('Recorded No. ' + ref + ' was blocked as duplicate')
-        : ('Recorded No. ' + ref),
-      ref_no: ref,
-      transaction_id: res.data.id,
-      severity: status === 'duplicate' ? 'warning' : 'success',
-      is_read: false
-    });
-
-    // Notify admins about staff activity (SECURITY DEFINER RPC bypasses inbox RLS)
-    if (!isAdmin(user) && status !== 'duplicate') {
-      try {
-        await sb.rpc('app_notify_admins', {
-          p_category: status === 'duplicate' ? 'alerts' : 'transactions',
-          p_title: status === 'duplicate' ? 'Duplicate transaction detected' : 'New transaction created',
-          p_body: status === 'duplicate'
-            ? ((actorName || 'Staff') + ' blocked duplicate Ref ' + ref)
-            : ((actorName || 'Staff') + ' recorded a cash-out · Ref ' + ref),
-          p_ref_no: ref,
-          p_transaction_id: res.data.id,
-          p_severity: status === 'duplicate' ? 'warning' : 'success'
-        });
-      } catch (e) { /* non-fatal if RPC not installed yet */ }
-    }
-
-    await sb.from('system_logs').insert({
-      actor_user_id: ownerId,
-      actor_name: actorName,
-      actor_role: actorRole,
-      action_code: status === 'duplicate' ? 'duplicate_detected' : 'create_transaction',
-      message: status === 'duplicate'
-        ? 'Duplicate transaction detected'
-        : ((actorName || 'User') + ' created a transaction'),
-      status: status === 'duplicate' ? 'warning' : 'success',
-      icon: status === 'duplicate' ? 'warn' : 'create',
-      transaction_id: res.data.id
-    });
-
     return { transaction: mapTransaction(res.data), isDuplicate: res.data.status === 'duplicate' };
   }
 
   async function listSystemLogs(filters) {
-    var sb = requireClient();
-    var q = sb.from('system_logs').select('*').order('created_at', { ascending: false }).limit(100);
-    if (filters && filters.date) {
-      q = q.gte('created_at', filters.date + 'T00:00:00').lte('created_at', filters.date + 'T23:59:59');
-    }
-    var res = await q;
-    if (res.error) throw res.error;
-    return (res.data || []).map(function (row) {
-      if (row.action_code === 'login' && (row.actor_role === 'admin' || row.actor_role === 'super_admin')) {
-        return Object.assign({}, row, { message: 'Admin logged in' });
-      }
-      return row;
-    });
+    filters = filters || {};
+    if (!isAdmin()) throw new Error('Administrator access required.');
+    var q = requireClient().from('system_logs').select('*').order('created_at',{ascending:false}).order('id',{ascending:false});
+    if (!filters.includeArchived) q = q.eq('is_archived',false);
+    if (filters.action) q = q.eq('action_code',filters.action);
+    if (filters.date) q = q.gte('created_at',manilaDayStartUtc(filters.date)).lt('created_at',manilaDayStartUtc(nextDateKey(filters.date)));
+    var rows=[],offset=0;
+    while(true) {var result=await q.range(offset,offset+499);if(result.error)throw result.error;if(!result.data || !result.data.length)break;rows=rows.concat(result.data);offset+=result.data.length;}
+    return rows;
   }
 
   async function getTopUsers(limit) {
@@ -1212,181 +1057,6 @@
     });
   }
 
-  function logDismissals(user) {
-    var raw = localStorage.getItem('gcord_log_dismissals_' + user.id);
-    return raw ? JSON.parse(raw) : { clearedAt: null, ids: [] };
-  }
-
-  function saveLogDismissals(user, state) {
-    localStorage.setItem('gcord_log_dismissals_' + user.id, JSON.stringify(state));
-  }
-
-  async function listNotifications(options) {
-    options = options || {};
-    var sb = requireClient();
-    var user = getSession();
-    if (!user) return [];
-
-    var q = sb
-      .from('notifications')
-      .select('id,user_id,category,title,body,ref_no,transaction_id,severity,is_read,created_at')
-      .order('created_at', { ascending: false }).order('id', { ascending: false });
-    if (options.category === 'alerts' || options.category === 'transactions') q = q.eq('category', options.category);
-    var requestedUserId = isAdmin(user) && Object.prototype.hasOwnProperty.call(options, 'userId')
-      ? options.userId : user.id;
-    if (requestedUserId !== 'all') q = q.eq('user_id', requestedUserId);
-
-    var res;
-    if (options.all) {
-      var notifications = [], offset = 0;
-      while (true) {
-        var page = await q.range(offset, offset + 499);
-        if (page.error) throw page.error;
-        if (!page.data || !page.data.length) break;
-        notifications = notifications.concat(page.data);
-        offset += page.data.length;
-        if (page.data.length < 500) break;
-      }
-      res = { data: notifications };
-    } else {
-      res = await q.limit(options.limit || 80);
-    }
-    if (res.error) throw res.error;
-
-    // The notifications page can recover alerts from recorded duplicates when
-    // an older database has not installed the notification trigger yet.
-    if (options.includeDuplicateAlerts && options.category !== 'transactions') {
-      var duplicateRows = await listTransactions({
-        status: 'duplicate', includeDeleted: true,
-        userId: requestedUserId === 'all' ? undefined : requestedUserId
-      });
-      var existingAlerts = new Set((res.data || []).filter(function (item) {
-        return item.category === 'alerts' && item.transaction_id != null;
-      }).map(function (item) { return String(item.transaction_id); }));
-      res.data = (res.data || []).concat(duplicateRows.filter(function (transaction) {
-        return !existingAlerts.has(String(transaction.id));
-      }).map(function (transaction) {
-        return {
-          id: 'duplicate-' + transaction.id, user_id: transaction.createdBy,
-          category: 'alerts', title: 'Duplicate transaction detected',
-          body: 'Blocked duplicate — Ref #' + transaction.ref + (isAdmin(user) ? ' · Recorded by user #' + transaction.createdBy : ''),
-          ref_no: transaction.ref, transaction_id: transaction.id,
-          severity: 'warning', is_read: false, created_at: transaction.createdAt
-        };
-      })).sort(function (a, b) {
-        return parseDatabaseTimestamp(b.created_at) - parseDatabaseTimestamp(a.created_at);
-      });
-    }
-
-    var todayKey = manilaDateKey(new Date());
-    var yesterdayKey = manilaDateKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
-    var mapped = (res.data || []).map(function (n) {
-      var created = n.created_at ? parseDatabaseTimestamp(n.created_at) : null;
-      var timeLabel = '—';
-      var dayKey = 'older';
-      if (created && !isNaN(created.getTime())) {
-        timeLabel = formatRecordedTime(n.created_at);
-        var createdDayKey = manilaDateKey(created);
-        if (createdDayKey === todayKey) dayKey = 'today';
-        else if (createdDayKey === yesterdayKey) dayKey = 'yesterday';
-        else dayKey = 'older';
-      }
-      return {
-        id: n.id,
-        userId: n.user_id,
-        category: n.category || 'system',
-        title: n.title || 'Notification',
-        body: n.body || '',
-        ref: n.ref_no || null,
-        severity: n.severity || 'info',
-        isRead: !!n.is_read,
-        createdAt: n.created_at,
-        timeLabel: timeLabel,
-        dateTimeLabel: created && !isNaN(created.getTime())
-          ? formatRecordedDate(n.created_at) + ' · ' + timeLabel + ' PHT' : '—',
-        dayKey: dayKey,
-        href: n.category === 'alerts' ? 'system-logs.html' : 'system-logs.html'
-      };
-    });
-
-    // Admin topbar: if inbox empty, show recent system logs
-    if (isAdmin(user) && options.adminFeed && !mapped.length) {
-      try {
-        var logs = await listSystemLogs();
-        var dismissed = logDismissals(user);
-        return (logs || []).filter(function (log) {
-          if (dismissed.ids.indexOf('log-' + log.id) >= 0) return false;
-          if (!dismissed.clearedAt) return true;
-          var created = parseDatabaseTimestamp(log.created_at);
-          return !isNaN(created.getTime()) && created.getTime() > dismissed.clearedAt;
-        }).slice(0, options.limit || 12).map(function (log, i) {
-          var created = log.created_at ? parseDatabaseTimestamp(log.created_at) : null;
-          var timeLabel = created && !isNaN(created.getTime())
-            ? formatRecordedTime(log.created_at)
-            : '—';
-          var sev = log.status === 'warning' || log.status === 'error' ? 'warning' : 'info';
-          if (log.action_code === 'create_transaction') sev = 'success';
-          return {
-            id: 'log-' + (log.id || i),
-            userId: null,
-            category: log.action_code === 'duplicate_detected' ? 'alerts'
-              : (log.action_code === 'create_transaction' ? 'transactions' : 'system'),
-            title: log.message || log.action_code || 'System activity',
-            body: (log.actor_name ? (log.actor_name + ' · ') : '') + (log.action_code || 'system'),
-            ref: null,
-            severity: sev,
-            isRead: false,
-            createdAt: log.created_at,
-            timeLabel: timeLabel,
-            dateTimeLabel: created && !isNaN(created.getTime())
-              ? formatRecordedDate(log.created_at) + ' · ' + timeLabel + ' PHT' : '—',
-            dayKey: created && !isNaN(created.getTime())
-              ? (manilaDateKey(created) === todayKey ? 'today'
-                : (manilaDateKey(created) === yesterdayKey ? 'yesterday' : 'older'))
-              : 'older',
-            href: 'system-logs.html'
-          };
-        });
-      } catch (e) {
-        return [];
-      }
-    }
-
-    return mapped;
-  }
-
-  async function removeNotification(id) {
-    var sb = requireClient();
-    var user = getSession();
-    if (!user || !id) return;
-
-    if (String(id).indexOf('log-') === 0) {
-      var dismissed = logDismissals(user);
-      if (dismissed.ids.indexOf(String(id)) < 0) dismissed.ids.push(String(id));
-      saveLogDismissals(user, dismissed);
-      return;
-    }
-
-    var res = await sb.from('notifications')
-      .delete()
-      .eq('id', id)
-      .eq('user_id', user.id);
-    if (res.error) throw res.error;
-  }
-
-  async function clearNotifications() {
-    var sb = requireClient();
-    var user = getSession();
-    if (!user) return;
-    var clearedAt = Date.now();
-
-    var res = await sb.from('notifications')
-      .delete()
-      .eq('user_id', user.id);
-    if (res.error) throw res.error;
-    saveLogDismissals(user, { clearedAt: clearedAt, ids: [] });
-  }
-
   async function getDashboardSummary() {
     if (!isAdmin()) throw new Error('Admin access required.');
     var sb = requireClient();
@@ -1469,9 +1139,6 @@
     recordDuplicateScan: recordDuplicateScan,
     listSystemLogs: listSystemLogs,
     listDuplicateEvents: listDuplicateEvents,
-    listNotifications: listNotifications,
-    removeNotification: removeNotification,
-    clearNotifications: clearNotifications,
     getTopUsers: getTopUsers,
     getDashboardSummary: getDashboardSummary,
     getAdminReport: getAdminReport,

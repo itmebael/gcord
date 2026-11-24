@@ -451,22 +451,51 @@
   .log-body time { color: #58738E; font-size: 11px; }
   .status { min-width: 72px; padding: 6px 10px; font-size: 11px; }
   @media (max-width: 760px) { .page { max-width: none; } .log-table th, .log-table td { padding: 11px 12px; } }
+  .page-banner {
+    background: radial-gradient(ellipse at 88% 5%, #60a5fa75, transparent 46%), linear-gradient(115deg, #082b64, #0052cc 70%, #1765d5);
+  }
+  .page-banner::before { content: none; }
+  .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #fff; border-color: #dce7f5; margin-bottom: 16px; }
+  .log-search { flex: 1 1 230px; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px; }
+  .log-search svg { flex-shrink: 0; color: #536e93; }
+  .log-search input { width: 100%; min-width: 0; min-height: 42px; border: 0; background: transparent; color: #102b49; font: inherit; }
+  .log-search, .log-archive-filter { border: 1px solid #d1def0; border-radius: 10px; background: #f9fbff; }
+  .log-archive-filter { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; color: #294365; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .log-archive-filter input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; accent-color: #0052cc; }
+  .log-search:focus-within, .log-archive-filter:focus-within { outline: 2px solid #0052cc; outline-offset: 2px; }
+  .log-search input:focus { outline: 0; }
+  .calendar-btn { min-height: 44px; background: #0052cc; }
+  .calendar-btn:hover { background: #084493; }
+  .log-table { min-width: 700px; }
+  .log-table th { background: #edf5ff; color: #234974; }
+  .log-table tbody tr:nth-child(even) { background: #f8fbff; }
+  .log-table tbody tr:hover { background: #eef5ff; }
+  .log-list .empty-state { border: 0; padding: 26px 16px; }
+  .logs-pager { padding: 12px 0 0; color: #294365; font-size: 13px; font-weight: 700; }
+  @media (max-width: 620px) {
+    .filter-row { padding: 12px; }
+    .log-search { flex-basis: 100%; }
+    .logs-pager { justify-content: center; }
+  }
 </style>
   <link rel="stylesheet" href="responsive.css" />
+<script src="record-pagination.js" defer></script>
 </head>
 <body>
 <div class="app">
   <div id="sidebar-root"></div>
 
   <main class="main">
-    <div id="admin-topbar-root"></div>
-
     <div class="page">
       <div class="page-banner">
         <h1>System Logs</h1>
       </div>
 
-      <div class="filter-row">
+      <div class="filter-row" role="group" aria-label="Log filters">
+        <label class="log-search">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+          <input id="logSearch" type="search" placeholder="Search by action or staff" aria-label="Search logs by action or staff">
+        </label>
         <button class="calendar-btn" id="calendarBtn" type="button" aria-expanded="false" aria-controls="calendarPopover">
           <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="5" width="18" height="16" rx="2"/>
@@ -481,6 +510,8 @@
             <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
           </button>
         </div>
+
+        <label class="log-archive-filter"><input id="logIncludeArchived" type="checkbox"> Include archived operational logs</label>
 
         <div class="calendar-popover" id="calendarPopover" role="dialog" aria-label="Filter logs by date">
           <div class="cal-header">
@@ -504,6 +535,11 @@
       </div>
 
       <section class="log-list" id="logList" aria-label="System log entries"></section>
+      <nav class="record-pagination logs-pager" id="logsPager" aria-label="System log pages" hidden>
+        <button type="button" id="logsPrevious">Previous</button>
+        <span id="logsPageLabel" aria-live="polite"></span>
+        <button type="button" id="logsNext">Next</button>
+      </nav>
     </div>
   </main>
 </div>
@@ -513,7 +549,6 @@
 <script src="supabase-config.js"></script>
 <script src="supabase-api.js"></script>
 <script src="admin-sidebar.js?v=20261012-system-logs-sidebar"></script>
-<script src="admin-topbar.js?v=20261012-system-logs-sidebar"></script>
 <script src="sidebar.js"></script>
 <script>
 (function () {
@@ -624,17 +659,35 @@
     calDays.innerHTML = html;
   }
 
+  var logPage = 1, logFilterKey;
+  var logPager = document.getElementById('logsPager');
+  var actionFilter = document.getElementById('logSearch');
+  var archiveFilter = document.getElementById('logIncludeArchived');
+  document.getElementById('logsPrevious').onclick = function() { logPage--; renderLogs(); };
+  document.getElementById('logsNext').onclick = function() { logPage++; renderLogs(); };
+  actionFilter.addEventListener('input', function() { logPage = 1; renderLogs(); });
+  archiveFilter.addEventListener('change', function() { logPage = 1; loadLogs(); });
   function renderLogs() {
+    if (logFilterKey !== selectedDate) logPage = 1;
+    logFilterKey = selectedDate;
     var filtered = selectedDate
       ? LOGS.filter(function (log) { return log.date === selectedDate; })
       : LOGS.slice();
 
+    var query = actionFilter.value.trim().toLowerCase();if(query)filtered=filtered.filter(function(log){return (log.action+' '+log.actor+' '+log.message).toLowerCase().includes(query);});
+    var pages = Math.max(1, Math.ceil(filtered.length / 10));
+    logPage = Math.max(1, Math.min(logPage,pages));
+    document.getElementById('logsPageLabel').textContent = 'Page ' + logPage + ' of ' + pages;
+    document.getElementById('logsPrevious').disabled = logPage === 1;
+    document.getElementById('logsNext').disabled = logPage === pages;
+    logPager.hidden = pages === 1;
+    filtered = filtered.slice((logPage - 1) * 10, logPage * 10);
     if (!filtered.length) {
       logList.innerHTML = '<div class="empty-state">' +
-        (selectedDate ? ('No logs found for ' + formatDisplay(selectedDate) + '.') : 'No system logs found.') +
+        (query ? 'No logs match your search.' : selectedDate ? ('No logs found for ' + formatDisplay(selectedDate) + '.') : 'No system logs found.') +
         '</div>';
     } else {
-      logList.innerHTML = '<table class="log-table"><thead><tr><th>ID</th><th>Logged on</th><th>Event area</th><th>Section</th><th>Action</th><th>Who did?</th></tr></thead><tbody>' +
+      logList.innerHTML = '<table class="log-table"><thead><tr><th>ID</th><th>Logged on</th><th>Event area</th><th>Section</th><th>Action</th><th>Performed by</th></tr></thead><tbody>' +
         filtered.map(function (log) {
           return '<tr title="' + escapeHtml(log.message) + '">' +
             '<td class="log-id">' + escapeHtml(log.id) + '</td>' +
@@ -678,9 +731,10 @@
   }
 
   async function loadLogs() {
+    logPager.hidden = true;
     logList.innerHTML = '<div class="empty-state">Loading system logs…</div>';
     try {
-      var rows = await GcordAPI.listSystemLogs();
+      var rows = await GcordAPI.listSystemLogs({includeArchived: archiveFilter.checked});
       LOGS = rows.map(mapLog);
       rebuildDateIndex();
       if (LOGS.length) {

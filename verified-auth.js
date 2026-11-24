@@ -3,7 +3,7 @@
   var identity;
   function client() {
     if (!identity) identity = supabase.createClient(GCORD_SUPABASE.url, GCORD_SUPABASE.anonKey, {
-      auth: {storageKey:'gcord-verified-identity',flowType:'pkce',persistSession:true,detectSessionInUrl:true}
+      auth: {storageKey:'gcord-verified-identity',flowType:'pkce',persistSession:true,detectSessionInUrl:false}
     });
     return identity;
   }
@@ -49,11 +49,16 @@
   }
   async function signup(payload){
     checkPassword(payload.password);
+    if(payload.confirm_password !== payload.password) throw new Error('Passwords do not match.');
     if (!/^[0-9]{11}$/.test(String(payload.phone || ''))) throw new Error('Mobile number must contain exactly 11 digits.');
     var names = [payload.first_name, payload.middle_name, payload.last_name, payload.extension_name].map(signupText);
     if (!names[0] || !names[2]) throw new Error('First name and last name are required.');
     if (names.some(function(name){return Array.from(name).length > 80;}) || Array.from(names.filter(Boolean).join(' ')).length > 160) throw new Error('Each name must be at most 80 characters and the combined name at most 160 characters.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.birthday || '') || isNaN(Date.parse(payload.birthday)) || payload.birthday > new Date().toISOString().slice(0, 10)) throw new Error('Enter a valid date of birth that is not in the future.');
+    var today = new Date(new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()) + 'T00:00:00Z');
+    var birth = new Date(payload.birthday + 'T00:00:00Z');
+    var age = today.getUTCFullYear() - birth.getUTCFullYear() - (today.getUTCMonth() < birth.getUTCMonth() || (today.getUTCMonth() === birth.getUTCMonth() && today.getUTCDate() < birth.getUTCDate()) ? 1 : 0);
+    if (age < 18) throw new Error('You must be at least 18 years old to register.');
     if (['Female','Male'].indexOf(payload.sex) < 0) throw new Error('Select a valid sex.');
     if (['Single','Married','Widowed','Separated','Divorced'].indexOf(payload.civil_status) < 0) throw new Error('Select a valid civil status.');
     var address = Object.assign({}, payload.address || {});
@@ -62,8 +67,11 @@
         (!!address.province !== !!(address.province && address.province.code))) throw new Error('Select a complete region, province (when applicable), city/municipality, and barangay.');
     if (Array.from(String(address.street || '')).length > 160) throw new Error('Street, sitio, or purok must be at most 160 characters.');
     try {
-      await verifyEmail(payload.email.trim(), true);
-      return await rpc('app_complete_verified_signup',{p_details:{first_name:names[0],last_name:names[2],middle_name:names[1]||null,extension_name:names[3]||null,birthday:payload.birthday,sex:payload.sex,civil_status:payload.civil_status,address:address,phone:payload.phone||null},p_password:payload.password});
+      var currentIdentity = await client().auth.getSession();
+      var googleIdentity = currentIdentity.data && currentIdentity.data.session && currentIdentity.data.session.user;
+      var googleVerified = googleIdentity && googleIdentity.email_confirmed_at && googleIdentity.email.toLowerCase() === payload.email.trim().toLowerCase() && googleIdentity.app_metadata && googleIdentity.app_metadata.provider === 'google';
+      if (!googleVerified) await verifyEmail(payload.email.trim(), true);
+      return await rpc('app_complete_verified_signup',{p_details:{first_name:names[0],last_name:names[2],middle_name:names[1]||null,extension_name:names[3]||null,birthday:payload.birthday,sex:payload.sex,civil_status:payload.civil_status,address:address,phone:payload.phone||null,password_confirmation:payload.confirm_password},p_password:payload.password});
     } finally {await client().auth.signOut({scope:'local'});}
   }
   function reset(){
@@ -87,12 +95,21 @@
     catch(error){message(error.message);button.disabled=false;}
   }
   async function callback(){
-    var params=new URLSearchParams(location.search);if(params.get('google')!=='1')return;
+    var params=new URLSearchParams(location.search);var hash=new URLSearchParams((location.hash || '').slice(1));if(params.get('google')!=='1' && !params.has('code') && !params.has('error') && !hash.has('error'))return;
     message('Completing Google sign-in…');
     try{
-      var result=await client().auth.getSession();if(result.error)throw result.error;
+      if(params.has('error') || hash.has('error')) throw new Error(params.get('error_description') || hash.get('error_description') || 'Google sign-in was cancelled or failed.');
+      var result=params.has('code') ? await client().auth.exchangeCodeForSession(params.get('code')) : await client().auth.getSession();if(result.error)throw result.error;
       if(!result.data.session)throw new Error('Google sign-in did not finish. Please try again.');
       var user=await rpc('app_login_verified_identity',{});
+      if(user.needs_registration){
+        history.replaceState(null,'',location.pathname);
+        var signup=document.getElementById('signupView');var email=document.getElementById('suEmail');
+        if(email){email.value=user.email;email.readOnly=true;}
+        if(signup)signup.addEventListener('close',function(){if(email)email.readOnly=false;client().auth.signOut({scope:'local'});},{once:true});
+        if(signup){signup.showModal();message('Complete registration before your Google account can be approved.');return;}
+        throw new Error('Complete registration using your Google email first.');
+      }
       if(user.verification_status!=='verified')throw new Error('Account is not verified yet. Wait for Admin approval.');
       GcordAPI.setSession(user);
       await client().auth.signOut({scope:'local'});location.replace(GcordAPI.isAdmin(user)?'admin-dashboard.html':'dashboard.html');

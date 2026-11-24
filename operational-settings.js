@@ -19,23 +19,95 @@
       try{await rpc('app_set_operational_policy',{p_monthly_archive:form.elements.monthly.checked,p_schedule:form.elements.schedule.value,p_months:Number(form.elements.months.value),p_action:form.elements.action.value});saved=await rpc('app_get_operational_policy');status.textContent='Policy saved.';}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
     section.querySelector('[data-maintenance]').onclick=async function(){if(!confirm('Apply the configured archive and operational log retention policy now?'))return;this.disabled=true;try{var result=await rpc('app_run_maintenance');status.textContent=result.archived_transactions+' transactions archived; '+result.cleaned_logs+' operational logs cleaned.';}catch(error){status.textContent=error.message;}finally{this.disabled=false;}};
   }
+  function rankedPie(entries, options) {
+    var section = document.createElement('section');
+    section.className = 'staff-pie-section';
+    var heading = document.createElement('h3');
+    heading.textContent = options.title;
+    section.appendChild(heading);
+    var ranked = entries.filter(function (entry) { return entry.value > 0; })
+      .sort(function (a, b) { return b.value - a.value || a.name.localeCompare(b.name); });
+    var total = ranked.reduce(function (sum, entry) { return sum + entry.value; }, 0);
+    if (!total) {
+      var empty = document.createElement('p');
+      empty.textContent = options.emptyMessage;
+      section.appendChild(empty);
+      return section;
+    }
+
+    var slices = ranked.slice(0, 5);
+    var other = total - slices.reduce(function (sum, entry) { return sum + entry.value; }, 0);
+    if (other) slices.push({ name: options.otherLabel, value: other });
+    var colors = ['#083a85', '#0052cc', '#2679e8', '#579cf5', '#91bfff', '#c8d9ef'];
+    var chart = document.createElement('div');
+    chart.className = 'staff-pie-chart';
+    chart.setAttribute('aria-hidden', 'true');
+    var legend = document.createElement('ol');
+    legend.className = 'staff-pie-legend';
+    var start = 0;
+    var stops = slices.map(function (entry, index) {
+      var end = start + entry.value / total;
+      var stop = colors[index] + ' ' + start + 'turn ' + end + 'turn';
+      start = end;
+      var item = document.createElement('li');
+      item.style.setProperty('--slice-color', colors[index]);
+      var label = document.createElement('span');
+      label.textContent = entry.name;
+      var count = document.createElement('strong');
+      count.textContent = options.formatValue(entry.value) + ' (' + (entry.value / total * 100).toFixed(1) + '%)';
+      item.append(label, count);
+      legend.appendChild(item);
+      return stop;
+    });
+    var layout = document.createElement('div');
+    layout.className = 'staff-pie-layout';
+    chart.style.background = stops.length === 1 ? colors[0] : 'conic-gradient(' + stops.join(', ') + ')';
+    layout.append(chart, legend);
+    section.appendChild(layout);
+    return section;
+  }
   async function staffRecords() {
-    var host=document.querySelector('main');if(!host)return;
-    var section=panel('Staff transactions');host.appendChild(section);
+    var host=document.querySelector('.admin-overview');if(!host)return;
+    var section=panel('Staff transactions');section.classList.add('staff-records');host.appendChild(section);
     var status=document.createElement('p');status.setAttribute('role','status');status.textContent='Loading staff records…';section.appendChild(status);
     try{
       var results=await Promise.all([GcordAPI.getAdminReport({type:'all',includeArchived:true}),GcordAPI.listUsers({role:'staff'})]);
       var report=results[0],staff=results[1];
       var summary=document.createElement('table');summary.innerHTML='<thead><tr><th>Staff name</th><th>Total processed</th><th>Verified</th><th>Duplicates</th><th>Cash-out amount</th></tr></thead><tbody></tbody>';
-      staff.forEach(function(user){var stats=report.usage.find(function(item){return String(item.userId)===String(user.id);})||{total:0,verified:0,duplicate:0,cashOut:0};var row=document.createElement('tr');[user.full_name||user.username,stats.total,stats.verified,stats.duplicate,GcordAPI.formatAmount(stats.cashOut)].forEach(function(value){textCell(row,value);});summary.tBodies[0].appendChild(row);});
+      var staffMetrics = staff.map(function (user) {
+        var stats = report.usage.find(function (item) { return String(item.userId) === String(user.id); })
+          || { total: 0, verified: 0, duplicate: 0, cashOut: 0 };
+        return { name: user.full_name || user.username, stats: stats };
+      });
+      var charts = document.createElement('div');
+      charts.className = 'staff-pie-grid';
+      charts.append(
+        rankedPie(staffMetrics.map(function (staff) {
+          return { name: staff.name, value: Number(staff.stats.total) };
+        }), {
+          title: 'Top staff by transactions processed',
+          emptyMessage: 'No staff transactions to chart.',
+          otherLabel: 'Other staff',
+          formatValue: function (value) { return value.toLocaleString(); }
+        }),
+        rankedPie(report.usage.map(function (user) {
+          return { name: user.staffName, value: Math.round(user.cashOut * 100) };
+        }), {
+          title: 'Top users by cash-out amount',
+          emptyMessage: 'No verified cash-outs to chart.',
+          otherLabel: 'Other users',
+          formatValue: function (cents) { return GcordAPI.formatAmount(cents / 100); }
+        })
+      );
+      section.appendChild(charts);
+      staffMetrics.forEach(function (staff) {
+        var stats = staff.stats, row = document.createElement('tr');
+        [staff.name, stats.total, stats.verified, stats.duplicate, GcordAPI.formatAmount(stats.cashOut)]
+          .forEach(function (value) { textCell(row, value); });
+        summary.tBodies[0].appendChild(row);
+      });
       var wrap=document.createElement('div');wrap.className='table-wrap';wrap.appendChild(summary);section.appendChild(wrap);
-      var heading=document.createElement('h3');heading.textContent='Cash-out records by staff';section.appendChild(heading);
-      var filter=document.createElement('select');filter.setAttribute('aria-label','Filter cash-out records by staff');filter.innerHTML='<option value="">All Staff</option>';
-      staff.forEach(function(user){var option=document.createElement('option');option.value=user.id;option.textContent=user.full_name||user.username;filter.appendChild(option);});section.appendChild(filter);
-      var table=document.createElement('table');table.innerHTML='<thead><tr><th>Staff name</th><th>Reference number</th><th>Transaction date</th><th>Amount</th><th>Status</th><th>Date Claimed</th></tr></thead><tbody></tbody>';
-      var scroll=document.createElement('div');scroll.className='table-wrap';scroll.appendChild(table);section.appendChild(scroll);
-      function render(){var body=table.tBodies[0];body.replaceChildren();var ids=new Set(staff.map(function(user){return String(user.id);}));var rows=report.transactions.filter(function(tx){return tx.status==='verified'&&ids.has(String(tx.createdBy))&&(!filter.value||String(tx.createdBy)===filter.value);});rows.forEach(function(tx){var row=document.createElement('tr');[tx.staffName,tx.ref,tx.txnDate,tx.amountLabel,'Verified',tx.dateClaimed||''].forEach(function(value){textCell(row,value);});body.appendChild(row);});status.textContent=rows.length+' matching cash-out transactions (including archives).';if(!rows.length)body.innerHTML='<tr><td colspan="6">No cash-out records.</td></tr>';}
-      filter.onchange=render;render();
+      status.remove();
       // Tables are created after DOMContentLoaded; use the shared paginator's discovery event.
       document.dispatchEvent(new Event('gcord:tables-updated'));
     }catch(error){status.textContent='Could not load staff records: '+error.message;}

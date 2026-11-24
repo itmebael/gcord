@@ -18,8 +18,7 @@
     { page: 'transactions', href: 'dashboard.html#transactions', label: 'Transaction', icon: ICON.transactions },
     { page: 'scan', href: 'scan.html', label: 'Scan and Records', icon: ICON.scan },
     { page: 'duplicate', href: 'duplicate.html', label: 'Duplicate Management', icon: ICON.duplicate },
-    { page: 'reports', href: 'reports.html', label: 'Analytics and Reports', icon: ICON.reports },
-    { page: 'notification', href: 'notification.html', label: 'Notification', icon: ICON.notification }
+    { page: 'reports', href: 'reports.html', label: 'Reports', icon: ICON.reports },
   ];
 
   function currentPage() {

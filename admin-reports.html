@@ -101,54 +101,6 @@
     gap: 16px;
     flex-wrap: wrap;
   }
-  .filters-groups {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(220px, 1fr));
-    gap: 16px;
-    flex: 1;
-    min-width: 0;
-  }
-  .filter-group {
-    display: grid;
-    gap: 10px;
-  }
-  .filter-label {
-    font-size: 11px;
-    font-weight: 800;
-    color: #64748B;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  .chip-group {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0;
-    padding: 4px;
-    background: #F1F5F9;
-    border: 1px solid #E2E8F0;
-    border-radius: 12px;
-    width: fit-content;
-    max-width: 100%;
-  }
-  .chip {
-    border: 0;
-    background: transparent;
-    color: #475569;
-    border-radius: 9px;
-    padding: 9px 14px;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-    white-space: nowrap;
-  }
-  .chip:hover { color: #0A2540; background: rgba(255,255,255,0.7); }
-  .chip.active {
-    background: #0052CC;
-    color: #fff;
-    box-shadow: 0 6px 14px -8px rgba(0,82,204,0.85);
-  }
   .filters-actions {
     display: flex;
     align-items: center;
@@ -475,14 +427,11 @@
       margin: 12px;
     }
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .filters-groups { grid-template-columns: 1fr; }
     .filters-actions { width: 100%; }
     .filters-actions .btn-excel { width: 100%; }
   }
   @media (max-width: 560px) {
     .stats { grid-template-columns: 1fr; }
-    .chip-group { width: 100%; }
-    .chip { flex: 1 1 auto; text-align: center; padding-left: 10px; padding-right: 10px; }
     .custom-dates .field { min-width: 100%; flex: 1 1 100%; }
     .date-sep { display: none; }
   }
@@ -498,7 +447,6 @@
   .main { background: transparent; }
   .sidebar { background: linear-gradient(155deg, rgba(40,91,233,.93), rgba(23,57,156,.87)); border-color: rgba(255,255,255,.31); box-shadow: 0 22px 50px -24px rgba(23,57,156,.56); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
   .page { max-width: 1440px; }
-  .admin-topbar { min-height: 74px; margin-bottom: 22px; border-radius: 20px; }
   .page-banner { position: relative; overflow: hidden; padding: 24px; margin-bottom: 22px; border-radius: 22px; border-color: rgba(255,255,255,.44); color: white; background: linear-gradient(115deg, rgba(40,91,233,.93), rgba(25,60,178,.9)); box-shadow: 0 18px 40px -20px rgba(32,77,192,.5); }
   .page-banner::before { content: 'DECISIONS FROM DATA'; display: block; margin-bottom: 8px; color: #DCE8FF; font-size: 10px; font-weight: 800; letter-spacing: .13em; }
   .page-banner::after { content: ''; position: absolute; width: 220px; height: 220px; right: 8%; top: -112px; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; box-shadow: 0 0 0 24px rgba(255,255,255,.05), 0 0 0 48px rgba(255,255,255,.035); pointer-events: none; }
@@ -507,8 +455,6 @@
   .page-banner p { color: #E0EAFF; }
   .filters, .panel, .stat-card { border-color: rgba(255,255,255,.86); background: rgba(255,255,255,.68); box-shadow: 0 15px 45px -28px rgba(40,73,136,.4), inset 0 1px 0 rgba(255,255,255,.7); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
   .filters { border-radius: 22px; padding: 20px; }
-  .chip-group { background: rgba(232,239,251,.82); border-color: #D5E4FF; border-radius: 12px; }
-  .chip.active { background: #2454DC; }
   .custom-dates { background: rgba(248,252,255,.78); border-color: #D5E4FF; }
   .stats { gap: 16px; margin-bottom: 22px; }
   .stat-card { min-height: 140px; padding: 20px; border-radius: 22px; }
@@ -522,53 +468,30 @@
   th, td { border-color: #E3EDF6; }
   td { color: #12304C; }
   .btn-excel { background: #0F9B6A; }
-  .user-filter { display: grid; gap: 8px; min-width: 0; }
-  .user-filter label { color: #56718B; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-  .user-filter select { min-height: 42px; min-width: 0; width: 100%; max-width: 100%; padding: 0 12px; border: 1px solid #D5E4FF; border-radius: 11px; background: rgba(249,252,255,.9); color: #12304C; font: inherit; font-size: 13px; font-weight: 700; }
-  .user-filter select:focus { outline: 3px solid rgba(0,82,204,.14); border-color: #5B9BFF; }
+  .report-filter { display: grid; gap: 8px; min-width: 0; }
+  .report-filter label { color: #56718B; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  .report-filter select { min-height: 44px; min-width: 0; width: 100%; max-width: 100%; padding: 0 12px; border: 1px solid #D5E4FF; border-radius: 11px; background: rgba(249,252,255,.9); color: #12304C; font: inherit; font-size: 14px; font-weight: 700; }
+  .report-filter select:focus-visible { outline: 3px solid rgba(0,82,204,.24); border-color: #5B9BFF; }
   .filters-top { align-items: end; }
-  .filters-groups { display: flex; align-items: end; gap: 16px; flex: 1 1 760px; flex-wrap: wrap; }
-  .filters-groups .filter-group { flex: 1 1 280px; min-width: 0; }
-  .filters-groups .user-filter { flex: 1 1 200px; }
-  .filters-groups .chip-group { width: 100%; }
-  .filters-groups .chip { flex: 1 1 auto; text-align: center; }
+  .filters-groups { display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)); gap: 16px; flex: 1 1 480px; min-width: 0; align-items: end; }
   .filters-actions { align-self: end; }
-  @media (max-width: 980px) {
-    .filters-groups {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: end;
-      width: 100%;
-    }
-    .filters-groups .user-filter {
-      grid-column: 1 / -1;
-      min-width: 0;
-    }
-    .filters-groups .filter-group {
-      min-width: 0;
-    }
-    .filters-groups .chip-group {
-      width: 100%;
-    }
-  }
   @media (max-width: 560px) {
     .filters, .panel { padding: 15px; border-radius: 18px; }
     .stat-card { border-radius: 18px; padding: 15px; }
-    .filters-groups { grid-template-columns: 1fr; gap: 14px; }
-    .filters-groups .filter-group { grid-column: 1; }
+    .filters-groups { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .custom-dates .field { min-width: 0; width: 100%; }
     .custom-dates .btn { width: 100%; }
   }
 </style>
   <link rel="stylesheet" href="responsive.css" />
+<script src="record-pagination.js" defer></script>
+<script src="form-validation.js" defer></script>
 </head>
 <body>
 <div class="app">
   <div id="sidebar-root"></div>
 
   <main class="main">
-    <div id="admin-topbar-root" data-welcome="Analytics &amp; Reports"></div>
-
     <div class="page">
       <div class="page-banner">
         <h1>Analytics &amp; Reports</h1>
@@ -578,31 +501,31 @@
       <section class="filters" aria-label="Report filters">
         <div class="filters-top">
           <div class="filters-groups">
-            <div class="user-filter">
+            <div class="report-filter">
               <label for="userFilter">Transaction recorded by</label>
               <select id="userFilter" aria-label="Filter transactions by the account that recorded them">
-                <option value="all">All users</option>
+                <option value="all">All Staff</option>
               </select>
             </div>
-            <div class="filter-group">
-              <span class="filter-label">Data</span>
-              <div class="chip-group" role="group" aria-label="Data type">
-                <button type="button" class="chip active" data-type="all">All</button>
-                <button type="button" class="chip" data-type="transactions">Transactions</button>
-                <button type="button" class="chip" data-type="usage">Usage</button>
-                <button type="button" class="chip" data-type="duplicates">Duplicates</button>
-              </div>
+            <div class="report-filter">
+              <label for="dataFilter">Data</label>
+              <select id="dataFilter">
+                <option value="all">All</option>
+                <option value="transactions">Transactions</option>
+                <option value="usage">Usage</option>
+                <option value="duplicates">Duplicates</option>
+              </select>
             </div>
-
-            <div class="filter-group">
-              <span class="filter-label">Period</span>
-              <div class="chip-group" role="group" aria-label="Period">
-                <button type="button" class="chip active" data-period="all">All Time</button><button type="button" class="chip" data-period="day">Day</button>
-                <button type="button" class="chip" data-period="week">Week</button>
-                <button type="button" class="chip" data-period="month">Month</button>
-                <button type="button" class="chip" data-period="year">Year</button>
-                <button type="button" class="chip" data-period="custom">Custom</button>
-              </div>
+            <div class="report-filter">
+              <label for="periodFilter">Period</label>
+              <select id="periodFilter">
+                <option value="all">All Time</option>
+                <option value="day">Day</option>
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="year">Year</option>
+                <option value="custom">Custom</option>
+              </select>
             </div>
           </div>
 
@@ -713,7 +636,6 @@
 <script src="supabase-api.js"></script>
 <script src="spreadsheet-export.js"></script>
 <script src="admin-sidebar.js?v=20261012-system-logs-sidebar"></script>
-<script src="admin-topbar.js?v=20261012-system-logs-sidebar"></script>
 <script src="sidebar.js"></script>
 <script>
 (function () {
@@ -728,8 +650,8 @@
     userId: null
   };
 
-  var typeChips = document.querySelectorAll('[data-type]');
-  var periodChips = document.querySelectorAll('[data-period]');
+  var dataFilter = document.getElementById('dataFilter');
+  var periodFilter = document.getElementById('periodFilter');
   var userFilter = document.getElementById('userFilter');
   var customDates = document.getElementById('customDates');
   var fromInput = document.getElementById('fromDate');
@@ -792,12 +714,6 @@
     return { fromDate: toISODate(start), toDate: toISODate(end) };
   }
 
-  function setActive(chips, attr, value) {
-    chips.forEach(function (chip) {
-      chip.classList.toggle('active', chip.getAttribute(attr) === value);
-    });
-  }
-
   function formatRangeLabel(fromDate, toDate) {
     if (!fromDate && !toDate) return 'All dates';
     function displayDate(value) {
@@ -830,12 +746,12 @@
     try {
       // Transactions may be recorded by staff or admins, so include every account.
       var users = await GcordAPI.listUsers({ role: 'all' });
-      userFilter.innerHTML = '<option value="all">All users</option>' + users.map(function (user) {
+      userFilter.innerHTML = '<option value="all">All Staff</option>' + users.map(function (user) {
         var role = user.role === 'super_admin' ? 'Super Admin' : (user.role === 'admin' ? 'Admin' : 'Staff');
         return '<option value="' + String(user.id) + '">' + escapeOptionText(userLabel(user) + ' (' + role + ')') + '</option>';
       }).join('');
     } catch (error) {
-      userFilter.innerHTML = '<option value="all">All users</option>';
+      userFilter.innerHTML = '<option value="all">All Staff</option>';
     }
   }
 
@@ -850,7 +766,7 @@
     reportHead.innerHTML =
       '<tr>' +
         '<th>Ref #</th><th>Recipient (GCash owner)</th><th>Claimed by</th><th>Number</th><th>Amount</th>' +
-        '<th>Status</th><th>Recorded By</th><th>Recorded Date</th><th>Recorded Time</th>' +
+        '<th>Status</th><th>Recorded By</th><th>Transaction Date</th><th>Recorded Date</th><th>Recorded Time</th><th>Date Claimed</th>' +
       '</tr>';
 
     if (!rows.length) {
@@ -868,15 +784,17 @@
         ? '<span class="pill warn">Duplicate</span>'
         : '<span class="pill ok">Verified</span>';
       return '<tr>' +
-        '<td>' + (tx.ref || '—') + '</td>' +
-        '<td>' + (tx.recipient || '—') + '</td>' +
+        '<td>' + escapeHtml(tx.ref || '—') + '</td>' +
+        '<td>' + escapeHtml(tx.recipient || '—') + '</td>' +
         '<td>' + escapeHtml(tx.claimant || 'Not recorded') + '</td>' +
         '<td>' + (tx.number || '—') + '</td>' +
         '<td>' + (tx.amountLabel || '—') + '</td>' +
         '<td>' + pill + '</td>' +
         '<td>' + escapeHtml(tx.staffName || '—') + '</td>' +
-        '<td>' + (tx.recordedDate || tx.date || '—') + '</td>' +
-        '<td>' + (tx.recordedTime || tx.time || '—') + '</td>' +
+        '<td>' + escapeHtml(tx.date || '—') + '</td>' +
+        '<td>' + escapeHtml(tx.recordedDate || '—') + '</td>' +
+        '<td>' + escapeHtml(tx.recordedTime || '—') + '</td>' +
+        '<td>' + escapeHtml(tx.dateClaimed || 'Not recorded') + '</td>' +
       '</tr>';
     }).join('');
   }
@@ -902,6 +820,7 @@
   async function loadReport() {
     var version = ++reportVersion;
     state.report = null;
+    document.getElementById('downloadExcel').disabled = true;
     var range = resolveRange(state.period);
     state.fromDate = range.fromDate;
     state.toDate = range.toDate;
@@ -933,12 +852,14 @@
         userId: state.userId,
         fromDate: state.fromDate,
         toDate: state.toDate,
-        useRecordedDate: true
+        includeArchived: true,
+        useRecordedDate: false
       });
       if (version !== reportVersion) return;
       state.report = report;
+      document.getElementById('downloadExcel').disabled = false;
 
-      var rangeText = formatRangeLabel(report.fromDate, report.toDate) + ' ? Recorded dates (PHT)';
+      var rangeText = formatRangeLabel(report.fromDate, report.toDate) + ' ? Transaction dates (PHT)';
       document.getElementById('rangeLabel').textContent = rangeText;
       document.getElementById('tableTitle').textContent = titleForType(state.type);
       renderStats(report);
@@ -993,11 +914,11 @@
         lines.push([u.staffName, u.total, u.verified, u.duplicate, GcordAPI.formatAmount(u.cashOut)]);
       });
     } else {
-      lines.push(['Ref No', 'Recipient (GCash owner)', 'Claimed by', 'Number', 'Amount', 'Status', 'Recorded By', 'Recorded Date', 'Recorded Time']);
+      lines.push(['Ref No', 'Recipient (GCash owner)', 'Claimed by', 'Number', 'Amount', 'Status', 'Recorded By', 'Transaction Date', 'Recorded Date', 'Recorded Time', 'Date Claimed']);
       (report.transactions || []).forEach(function (tx) {
         lines.push([
           tx.ref, tx.recipient, tx.claimant || '', tx.number, tx.amountLabel, tx.status,
-          tx.staffName, tx.recordedDate || tx.date, tx.recordedTime || tx.time
+          tx.staffName, tx.date, tx.recordedDate, tx.recordedTime, tx.dateClaimed || ''
         ]);
       });
 
@@ -1042,9 +963,9 @@
       return;
     }
     body.innerHTML = txns.slice(0, maxPreview).map(function (tx) {
-      return '<tr><td>' + (tx.ref || '—') + '</td><td>' + (tx.recipient || '—') + '</td><td>' +
+      return '<tr><td>' + escapeHtml(tx.ref || '—') + '</td><td>' + escapeHtml(tx.recipient || '—') + '</td><td>' +
         (tx.amountLabel || '—') + '</td><td>' + (tx.status || '—') + '</td><td>' +
-        (tx.staffName || '—') + '</td><td>' + (tx.recordedDate || tx.date || '—') + '</td></tr>';
+        escapeHtml(tx.staffName || '—') + '</td><td>' + (tx.recordedDate || tx.date || '—') + '</td></tr>';
     }).join('');
   }
 
@@ -1102,7 +1023,7 @@
 
   function selectReportType(type) {
     state.type = type;
-    setActive(typeChips, 'data-type', type);
+    dataFilter.value = type;
     statFilters.forEach(function (card) {
       card.setAttribute('aria-pressed', String(card.getAttribute('data-report-type') === type));
     });
@@ -1115,20 +1036,15 @@
     });
   });
 
-  typeChips.forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      selectReportType(chip.getAttribute('data-type'));
-    });
+  dataFilter.addEventListener('change', function () {
+    selectReportType(dataFilter.value);
   });
 
-  periodChips.forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      state.period = chip.getAttribute('data-period');
-      setActive(periodChips, 'data-period', state.period);
-      customDates.classList.toggle('show', state.period === 'custom');
-      if (state.period !== 'custom') loadReport();
-      else { state.report = null; ++reportVersion; }
-    });
+  periodFilter.addEventListener('change', function () {
+    state.period = periodFilter.value;
+    customDates.classList.toggle('show', state.period === 'custom');
+    if (state.period === 'custom') invalidateCustomRange();
+    else loadReport();
   });
 
   userFilter.addEventListener('change', function () {
@@ -1146,6 +1062,14 @@
     if (e.target.id === 'downloadConfirmModal') closeDownloadConfirm();
   });
 
+  function invalidateCustomRange() {
+    if (state.period !== 'custom') return;
+    reportVersion++;state.report=null;document.getElementById('downloadExcel').disabled=true;
+    tableState.hidden=false;tableState.className='error';reportTable.hidden=true;txnPanel.hidden=false;usagePanel.hidden=true;
+    tableState.textContent=fromInput.value&&toInput.value&&fromInput.value>toInput.value ? 'Report end date cannot be earlier than the start date.' : 'Select Apply Range to generate the report for these dates.';
+    ['statTotal','statVerified','statDuplicate','statCashOut'].forEach(function(id){document.getElementById(id).textContent='?';});
+  }
+  fromInput.addEventListener('change',invalidateCustomRange);toInput.addEventListener('change',invalidateCustomRange);
   var today = toISODate(todayInManila());
   fromInput.value = today;
   toInput.value = today;

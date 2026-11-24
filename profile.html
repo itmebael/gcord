@@ -383,6 +383,8 @@
 <link rel="stylesheet" href="staff-glass.css" />
 <link rel="stylesheet" href="staff-pages.css" />
   <link rel="stylesheet" href="responsive.css" />
+<script src="form-validation.js" defer></script>
+<script src="record-pagination.js" defer></script>
 </head>
 <body class="staff-ui">
 <div class="app">
@@ -622,7 +624,7 @@
 
       submitBtn.disabled = true;
       try {
-        await GcordAPI.changePassword(current.value, next.value);
+        await GcordAPI.changePassword(current.value, next.value, confirm.value);
         closeModal();
         showToast('Password updated successfully.');
       } catch (err) {
@@ -638,6 +640,6 @@
     });
   })();
 </script>
-<script src="staff-account-menu.js"></script>
+<script src="staff-account-menu.js?v=staff-only"></script>
 </body>
 </html>

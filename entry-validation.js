@@ -5,6 +5,7 @@
 
   function bind(input, isName) {
     var isAmount = input.name === 'amount';
+    var nameLabel = input.id === 'manualName' ? 'Sender name' : 'Recipient name';
     var digitLength = input.name === 'number' ? 11 : input.name === 'ref' ? 13 : 0;
     var lengthHint = (input.name === 'ref' ? 'Reference number' : 'Phone number') + ' must contain exactly ' + digitLength + ' digits.';
     var amountHint = 'Only digits and one decimal point are allowed. Dashes are not allowed.';
@@ -29,8 +30,8 @@
         if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(value)) return amountHint;
         return Number.isFinite(Number(value)) && Number(value) > 0 ? '' : 'Amount must be greater than zero.';
       }
-      if (!value.trim()) return 'Enter ' + (isName ? 'the owner name.' : input.name === 'ref' ? 'the reference number.' : 'the phone number.');
-      if (isName && (!validName.test(value) || !/\p{L}/u.test(value))) return 'Owner name must contain letters, spaces and asterisks (*) only.';
+      if (!value.trim()) return 'Enter ' + (isName ? nameLabel.toLowerCase() + '.' : input.name === 'ref' ? 'the reference number.' : 'the phone number.');
+      if (isName && (!validName.test(value) || !/\p{L}/u.test(value))) return nameLabel + ' must contain letters, spaces and asterisks (*) only.';
       if (!isName && !/^[0-9]+$/.test(value)) return (input.name === 'ref' ? 'Reference number' : 'Phone number') + ' must contain digits only (0–9).';
       if (digitLength && value.length !== digitLength) return lengthHint;
       return '';
@@ -63,7 +64,7 @@
           show(lengthHint);
           return;
         }
-        show(isAmount ? amountHint : isName ? 'Only letters, spaces and asterisks (*) are allowed in the owner name.' : 'Only digits (0–9) are allowed.');
+        show(isAmount ? amountHint : isName ? 'Only letters, spaces and asterisks (*) are allowed in the ' + nameLabel.toLowerCase() + '.' : 'Only digits (0–9) are allowed.');
       }
     });
     function clean() {

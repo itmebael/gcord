@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const rows = Array.from({length: 1201}, (_, i) => ({id: i + 1, ref_no: '0012345678901', recipient_name: 'Owner', claimant_name: 'Customer', recipient_number: '09123456789', amount: 100, status: i % 2 ? 'duplicate' : 'verified', created_at: '2026-08-15T00:00:00Z', txn_date: '2026-09-10', created_by_user_id: 7}));
+const rows = Array.from({length: 1201}, (_, i) => ({id: i + 1, is_deleted: false, ref_no: '0012345678901', recipient_name: 'Owner', claimant_name: 'Customer', recipient_number: '09123456789', amount: 100, status: i % 2 ? 'duplicate' : 'verified', created_at: '2026-08-15T00:00:00Z', txn_date: '2026-09-10', created_by_user_id: 7}));
 rows.push({...rows[0], id: 1202, created_at: '2026-08-31T16:00:00Z', txn_date: '2026-08-31'});
 rows.push({...rows[0], id: 1203, created_at: '2026-07-31T16:00:00Z'});
 let session = {id: 7, role: 'super_admin', session_token: 'test'};

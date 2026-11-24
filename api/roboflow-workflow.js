@@ -1,3 +1,38 @@
+const DATABASE_URL = process.env.SUPABASE_URL || 'https://zmbzjqwhxbjjhiqpmsvj.supabase.co';
+async function verifySession(request) {
+  const key=process.env.SUPABASE_SERVICE_ROLE_KEY, token=request.headers && request.headers['x-gcord-session'];
+  if(!key) throw Object.assign(new Error('Secure receipt saving is not configured. Contact your administrator.'),{status:503});
+  if(typeof token!=='string' || !/^[a-zA-Z0-9-]{32,128}$/.test(token)) throw Object.assign(new Error('Please sign in again before scanning a receipt.'),{status:401});
+  const response=await fetch(DATABASE_URL+'/rest/v1/rpc/app_current_user_id',{method:'POST',headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+key,'x-gcord-session':token},body:'{}',signal:AbortSignal.timeout(15000)});
+  const actor=await response.json().catch(()=>null);
+  if(!response.ok || !Number.isSafeInteger(Number(actor)) || Number(actor)<=0)throw Object.assign(new Error('Your sign-in has expired. Please sign in again.'),{status:401});
+}
+async function issueProof(request, receipt, mode) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const token = request.headers && request.headers['x-gcord-session'];
+  if (!key) throw Object.assign(new Error('Secure receipt saving is not configured. Contact your administrator.'), {status:503});
+  if (!token || typeof token !== 'string' || !/^[a-zA-Z0-9-]{32,128}$/.test(token)) throw Object.assign(new Error('Please sign in again before scanning a receipt.'),{status:401});
+  const response = await fetch(DATABASE_URL + '/rest/v1/rpc/app_issue_receipt_proof', {
+    method:'POST', headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+key,'x-gcord-session':token},
+    body:JSON.stringify({p_receipt:receipt,p_mode:mode}),signal:AbortSignal.timeout(15000)
+  });
+  const result=await response.json().catch(()=>null);
+  if (!response.ok || typeof result!=='string') throw Object.assign(new Error(response.status===401||response.status===403 ? 'Your sign-in has expired. Please sign in again.' : 'The receipt could not be validated for saving. Check the image and try again.'),{status:response.status===401||response.status===403?401:422});
+  return result;
+}
+function validateReceipt(output) {
+  if (!output || !/gcash/i.test(String(output.raw_extraction||''))) throw Object.assign(new Error('Upload a recognizable GCash transaction receipt. Unrelated images and documents are not accepted.'),{status:422});
+  const reference=String(output.reference_number||'').replace(/[\s-]/g,'');
+  const amount=String(output.amount||'').replace(/^(?:PHP|₱)\s*/i,'').replace(/,/g,'');
+  const date=new Date(output.date);
+  if (!/^\d{13}$/.test(reference) || !String(output.name||'').trim() || !/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount)<=0 || !Number.isFinite(date.getTime())) throw Object.assign(new Error('The receipt is unreadable or missing its reference, name, amount or date. Upload a clearer complete receipt.'),{status:422});
+  const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(String(output.date)) ? output.date : date.toISOString().slice(0,10);
+  const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  if(dateKey>today) throw Object.assign(new Error('A receipt transaction date cannot be in the future.'),{status:422});
+  return {...output,reference_number:reference,amount,date:dateKey};
+}
+
+
 const WORKFLOW_URL = process.env.ROBOFLOW_WORKFLOW_URL || 'https://serverless.roboflow.com/bael/workflows/custom-workflow-5';
 
 // Workflow outputs can contain named blocks or JSON text from a model step.
@@ -27,6 +62,18 @@ module.exports = async function handler(request, response) {
     response.status(405).json({ error: 'Method not allowed' });
     return;
   }
+  const inputBody = typeof request.body === 'string' ? (() => {try {return JSON.parse(request.body);} catch {return null;}})() : request.body;
+  const inputImage = inputBody && (inputBody.imageUrl || inputBody.image);
+  const match = typeof inputImage === 'string' && /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(inputImage);
+  if (!match || inputImage.length > 14 * 1024 * 1024) {
+    response.status(400).json({error:'Upload a readable PNG, JPEG or WebP receipt image smaller than 10 MB.'}); return;
+  }
+  const bytes = Buffer.from(match[2], 'base64');
+  const valid = match[1] === 'png' ? bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+    : match[1] === 'jpeg' ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+    : bytes.toString('ascii',0,4) === 'RIFF' && bytes.toString('ascii',8,12) === 'WEBP';
+  if (!valid || bytes.length > 10 * 1024 * 1024) {response.status(400).json({error:'Unsupported or invalid receipt image.'}); return;}
+  if (!request.headers || !request.headers['x-gcord-session']) {response.status(401).json({error:'Please sign in before scanning a receipt.'});return;}
   if (!process.env.ROBOFLOW_API_KEY) {
     response.status(200).json({
       fallback: true,
@@ -36,6 +83,7 @@ module.exports = async function handler(request, response) {
   }
 
   try {
+    await verifySession(request);
     const body = typeof request.body === 'string' ? JSON.parse(request.body) : request.body;
     const image = body && (body.imageUrl || body.image);
     const isUrl = typeof image === 'string' && /^https?:\/\//i.test(image);
@@ -52,6 +100,7 @@ module.exports = async function handler(request, response) {
       headers: {
         'Content-Type': 'application/json'
       },
+      signal: AbortSignal.timeout(45000),
       body: JSON.stringify({
         api_key: process.env.ROBOFLOW_API_KEY,
         inputs: { image: { type: isUrl ? 'url' : 'base64', value: value } }
@@ -72,12 +121,14 @@ module.exports = async function handler(request, response) {
       });
       return;
     }
-    const output = receiptOutput(result);
+    const output = validateReceipt(receiptOutput(result));
     if (!output) {
       response.status(502).json({ error: 'The Workflow returned no data.' });
       return;
     }
+    const proof = await issueProof(request,output,inputBody.mode === 'upload' ? 'upload' : 'camera');
     response.status(200).json({
+      receipt_proof: proof,
       name: output.name ?? '',
       number: output.number ?? '',
       amount: output.amount ?? '',
@@ -85,9 +136,10 @@ module.exports = async function handler(request, response) {
       date: output.date ?? '',
       time: output.time ?? '',
       raw_extraction: output.raw_extraction ?? '',
+      verification_status: 'requires_verification',
       parse_error: output.parse_error ?? true
     });
   } catch (error) {
-    response.status(502).json({ error: 'Could not reach the Roboflow workflow' });
+    response.status(error.status || 502).json({ error: error.status ? error.message : 'Could not reach the receipt scanning service. Please try again.' });
   }
 };

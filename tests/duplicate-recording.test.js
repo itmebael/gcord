@@ -16,7 +16,7 @@ const vm = require('node:vm');
   };
   vm.createContext(context);
   vm.runInContext(api.slice(api.indexOf('  async function recordDuplicateScan('), api.indexOf('  async function addTransaction(')), context);
-  assert.equal((await context.recordDuplicateScan('REF 1234567890123')).transactionId, 51);
+  assert.equal((await context.recordDuplicateScan('REF 1234567890123')).transactionId, '51');
   reply = {error: {code: 'PGRST202'}};
   await assert.rejects(context.recordDuplicateScan('1234567890123'), /record_duplicate_scan.sql/);
   reply = {error: {message: 'Please sign in again.'}};
@@ -35,6 +35,7 @@ const vm = require('node:vm');
     GcordAPI: {recordDuplicateScan: async () => {
       calls++;
       await new Promise(resolve => {release = resolve;});
+      return {alreadyRecorded:false};
     }}
   });
   const scan = fs.readFileSync('scan.html', 'utf8');
