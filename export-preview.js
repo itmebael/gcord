@@ -1,4 +1,4 @@
-﻿/* Review a snapshot of export data before starting a download. */
+/* Review a snapshot of export data before starting a download. */
 (function () {
   window.GcordExportPreview = function (rows, filename, confirm) {
     var dialog = document.createElement('dialog');

@@ -1,4 +1,4 @@
-﻿# Google login, email verification and password recovery
+# Google login, email verification and password recovery
 
 Apply `database/verified_auth.sql` as the database owner after `user_verification.sql` and the earnings migrations. Do not rerun gcord_schema.sql. Deploy login.html, verified-auth.js, verified-auth.css and supabase-api.js together.
 

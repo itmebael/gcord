@@ -247,11 +247,11 @@ BEGIN
   IF NOT COALESCE(public.app_verify_password(p_current_password, v_hash), false) THEN
     RETURN json_build_object('ok', false, 'message', 'Current password is incorrect.');
   END IF;
-  IF p_new_password IS NULL OR length(p_new_password) < 12 OR octet_length(p_new_password) > 72
+  IF p_new_password IS NULL OR length(p_new_password) < 8 OR octet_length(p_new_password) > 72
      OR p_new_password !~ '[A-Z]' OR p_new_password !~ '[a-z]'
      OR p_new_password !~ '[0-9]' OR p_new_password !~ '[^A-Za-z0-9[:space:]]' THEN
     RETURN json_build_object('ok', false, 'message',
-      'Use at least 12 characters (maximum 72 bytes), uppercase, lowercase, a number and a special character such as @.');
+      'Use at least 8 characters (maximum 72 bytes), uppercase, lowercase, a number and a special character such as @.');
   END IF;
   IF p_new_password = p_current_password THEN
     RETURN json_build_object('ok', false, 'message', 'Choose a different password.');

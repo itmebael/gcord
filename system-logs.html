@@ -426,6 +426,7 @@
   .log-action.create { background: #DDF5EC; color: #137253; }
   .log-action.warning { background: #FFF0D7; color: #A85B08; }
   .log-action.error { background: #FCE4E4; color: #AA3333; }
+  .log-description { margin-top: 5px; max-width: 36ch; white-space: normal; overflow-wrap: anywhere; }
   .log-actor { color: #356A86 !important; font-weight: 650; }
   .empty-state {
     grid-column: 1 / -1;
@@ -596,8 +597,19 @@
     var icon = ICONS[iconKey] || ICONS.info;
     var code = String(row.action_code || 'activity').toLowerCase();
     var action = code.replace(/[_-]+/g, ' ').replace(/\b\w/g, function (letter) { return letter.toUpperCase(); });
+    var meta = row.meta_json || {};
+    var reference = meta.reference || (meta.after && meta.after.ref_no);
+    var source = meta.source || (meta.after && meta.after.source);
+    var archiveReason = /archived$/.test(code) && (meta.archive_reason || (meta.after && meta.after.deletion_reason));
+    var details = [row.message || row.action_code];
+    if (reference) details.push('Ref # ' + reference);
+    if (row.transaction_id) details.push('Transaction #' + row.transaction_id);
+    if (archiveReason) details.push('Reason for archiving — ' + archiveReason);
+    if (code === 'transaction_created' && source === 'manual') action = 'Manual Entry';
+    if (code === 'receipt_rejected' && meta.mode === 'upload') action = 'Receipt Upload Failed';
+    if (code === 'receipt_rejected' && meta.mode === 'camera') action = 'Receipt Scan Failed';
     var section = /login|logout|account|user|signup|profile|password|verify/.test(code) ? 'User'
-      : /transaction|duplicate|claimant|delete/.test(code) ? 'Transaction'
+      : /transaction|duplicate|claimant|delete|receipt/.test(code) ? 'Transaction'
       : /report|export/.test(code) ? 'Reports'
       : /notification/.test(code) ? 'Notification'
       : 'System';
@@ -613,7 +625,7 @@
       action: action,
       actor: row.actor_name || 'Not available',
       actionClass: /create|signup/.test(code) ? 'create' : row.status === 'error' ? 'error' : row.status === 'warning' ? 'warning' : '',
-      message: row.message || row.action_code,
+      message: details.filter(Boolean).join(' · '),
       status: row.status === 'warning' || row.status === 'error' ? 'warning' : 'success',
       icon: icon.cls,
       iconSvg: icon.svg
@@ -694,7 +706,7 @@
             '<td class="log-time">' + escapeHtml(log.timeLabel) + '</td>' +
             '<td class="log-area">' + escapeHtml(log.area) + '</td>' +
             '<td class="log-section">' + escapeHtml(log.section) + '</td>' +
-            '<td><span class="log-action ' + log.actionClass + '">' + escapeHtml(log.action) + '</span></td>' +
+            '<td><span class="log-action ' + log.actionClass + '">' + escapeHtml(log.action) + '</span><div class="log-description">' + escapeHtml(log.message) + '</div></td>' +
             '<td class="log-actor">' + escapeHtml(log.actor) + '</td>' +
             '</tr>';
         }).join('') + '</tbody></table>';

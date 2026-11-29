@@ -1,4 +1,4 @@
-﻿/* Cascading Philippine LGU dropdowns for staff signup. */
+/* Cascading Philippine LGU dropdowns for staff signup. */
 (function () {
   var base = 'https://psgc.cloud/api/v2';
   var region = document.getElementById('suRegion');

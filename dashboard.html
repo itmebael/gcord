@@ -307,6 +307,10 @@
   }
   .transaction-row:not(.head) { min-width: 1050px; }
   .transaction-row.head { min-width: 1050px; }
+  .transaction-table[data-category="duplicate"] .transaction-row {
+    grid-template-columns: minmax(128px, 1.1fr) minmax(120px, 1fr) minmax(92px, .9fr) minmax(92px, .8fr) minmax(90px, .8fr) minmax(100px, .8fr) minmax(78px, .7fr) minmax(150px, .85fr);
+  }
+  .transaction-table[data-category="duplicate"] .status-cell { display: none; }
   .ref-code {
     font-size: 13px;
     line-height: 1.05;
@@ -396,7 +400,7 @@
   .txn-dialog input,.txn-dialog textarea,.txn-dialog select { width:100%; min-width:0; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:10px; padding:11px 12px; font:inherit; font-weight:500; color:#0f172a; background:#fff; }
   .txn-edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
   .txn-edit-grid .full-width { grid-column:1/-1; }
-  .txn-edit-grid input:disabled,.txn-edit-grid select:disabled { background:#f1f5f9; color:#64748b; }
+  .txn-edit-grid input[readonly],.txn-edit-grid input:disabled,.txn-edit-grid select:disabled { background:#f1f5f9; color:#64748b; }
   .txn-edit-error { margin:14px 0 0; color:#b42318; font-size:13px; }
   @media(max-width:520px) { .txn-edit-grid { grid-template-columns:minmax(0,1fr); } }
   .txn-dialog textarea { min-height:105px; resize:vertical; }
@@ -801,11 +805,11 @@
   }
   @media (max-width: 840px) {
     .transaction-table { overflow-x: hidden; }
-    .transaction-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .transaction-row, .transaction-table[data-category="duplicate"] .transaction-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
     .transaction-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
   }
   @media (max-width: 520px) {
-    .transaction-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .transaction-row, .transaction-table[data-category="duplicate"] .transaction-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .transaction-row.head { display:none; }
   }
 </style>
@@ -854,10 +858,10 @@
 
       <div class="transaction-shell">
         <div class="transaction-stats">
-          <button type="button" class="transaction-stat active" data-transaction-category="all" aria-pressed="true"><span>TOTAL TRANSACTIONS</span><strong id="statTotal">0</strong></button>
           <button type="button" class="transaction-stat" data-transaction-category="verified" aria-pressed="false"><span>VERIFIED</span><strong id="statVerified">0</strong></button>
           <button type="button" class="transaction-stat" data-transaction-category="duplicate" aria-pressed="false"><span>DUPLICATE BLOCKED</span><strong id="statDuplicate">0</strong></button>
           <button type="button" class="transaction-stat deleted" data-transaction-category="deleted" aria-pressed="false"><span>ARCHIVED TRANSACTIONS</span><strong id="statDeleted">0</strong></button>
+          <button type="button" class="transaction-stat active" data-transaction-category="all" aria-pressed="true"><span>TOTAL TRANSACTIONS</span><strong id="statTotal">0</strong></button>
           <div class="transaction-stat"><span>TOTAL CASH-OUT</span><strong id="statCashOut">₱0.00</strong></div>
         </div>
 
@@ -892,7 +896,7 @@
             <div>Date</div>
             <div>Time</div>
             <div>Amount</div>
-            <div>Status</div>
+            <div class="status-cell">Status</div>
             <div>Date Claimed</div>
             <div>View Details</div>
             <div>Actions</div>
@@ -994,6 +998,7 @@
     const countLabel = document.getElementById('transactionCountLabel');
     if (countLabel) countLabel.textContent = shown + (shown === 1 ? ' transaction' : ' transactions');
     const title = document.getElementById('transactionTableTitle');
+    transactionTable.dataset.category = transactionCategory;
     if (title) title.textContent = ({ all: 'All Transactions', verified: 'Verified Transactions', duplicate: 'Duplicate Transactions', deleted: 'Archived Transactions' })[transactionCategory];
     document.querySelectorAll('[data-transaction-category]').forEach((card) => {
       const active = card.dataset.transactionCategory === transactionCategory;
@@ -1049,11 +1054,6 @@
     if (topbarTitle) topbarTitle.textContent = transactionTitles[viewName] || transactionTitles.dashboard;
   }
 
-  document.addEventListener('submit', async (event) => {
-    if (event.target.id !== 'claimDateForm') return;
-    event.preventDefault();const form = event.target, button = form.querySelector('[type=submit]');if(button.disabled || !form.reportValidity())return;button.disabled=true;
-    try {const result = await GcordAPI.client().rpc('app_set_claim_date',{p_transaction_id:form.dataset.transactionId,p_date:document.getElementById('claimDateInput').value});if(result.error)throw result.error;document.getElementById('claimDateError').textContent='Date Claimed saved.';document.getElementById('detailDateClaimed').textContent=document.getElementById('claimDateInput').value;await renderTransactions();}catch(error){document.getElementById('claimDateError').textContent=error.message;}finally{button.disabled=false;}
-  });
   function formatDeletedAt(value) {
     if (!value) return 'Not Available';
     const date = new Date(value);
@@ -1069,7 +1069,9 @@
 
       transactionTable.replaceChildren(transactionTableHead);
 
-      allTransactionRows.forEach((tx) => {
+      const transactionOrder = (tx) => tx.isDeleted ? 2 : Number(tx.status === 'duplicate');
+      const orderedRows = [...allTransactionRows].sort((a, b) => transactionOrder(a) - transactionOrder(b));
+      orderedRows.forEach((tx) => {
         const status = tx.status === 'duplicate' ? 'duplicate' : 'verified';
         const statusLabel = status === 'duplicate' ? 'Duplicate' : 'Verified';
         const search = [
@@ -1084,7 +1086,7 @@
         row.dataset.transactionId = String(tx.id);
         row.dataset.deleted = String(!!tx.isDeleted);
         row.dataset.txnDate = tx.txnDate || "";
-        row.dataset.dateClaimed = tx.dateClaimed || "";
+        row.dataset.dateClaimed = tx.recordedDate || 'Not recorded';
         row.dataset.receiptVerification = tx.receiptVerification;
         row.dataset.editCount = String(tx.editCount);
         row.dataset.sender = tx.sender || '';
@@ -1117,7 +1119,7 @@
         }
         const claimantCell = document.createElement('div'); claimantCell.className = 'claimant-cell'; claimantCell.textContent = tx.claimant || 'Not recorded';
         const dateCell = document.createElement('div'); dateCell.className = 'date-cell'; dateCell.textContent = tx.date || 'Not Available';
-        const claimedCell = document.createElement('div'); claimedCell.className = 'claimed-cell'; claimedCell.textContent = tx.dateClaimed || 'Not recorded';
+        const claimedCell = document.createElement('div'); claimedCell.className = 'claimed-cell'; claimedCell.textContent = row.dataset.dateClaimed;
         const timeCell = document.createElement('div'); timeCell.className = 'time-cell'; timeCell.textContent = tx.time || 'Not Available';
         const amountCell = document.createElement('div'); amountCell.className = 'amount'; amountCell.textContent = tx.amountLabel || GcordTransactions.formatAmount(tx.amount);
         const statusCell = document.createElement('div'); statusCell.className = 'status-cell';
@@ -1212,16 +1214,8 @@
       document.getElementById('detailSender').textContent = row.dataset.sender || 'Not recorded';
       document.getElementById('detailSenderNumber').textContent = row.dataset.senderNumber || 'Not recorded';
       document.getElementById('detailReceiptVerification').textContent = row.dataset.receiptVerification === 'not_applicable' ? 'Manual entry' : 'Payment verification required';
-      document.getElementById('detailDateClaimed').textContent = row.dataset.dateClaimed || 'Unclaimed';
+      document.getElementById('detailDateClaimed').textContent = row.dataset.dateClaimed;
       const deleted = row.dataset.deleted === 'true';
-      const claimForm = document.getElementById('claimDateForm');
-      claimForm.hidden = deleted || row.dataset.status !== 'verified' || (!isAdminUser && row.dataset.userId !== String(currentUser.id));
-      claimForm.dataset.transactionId = row.dataset.transactionId;
-      document.getElementById('claimDateInput').min = row.dataset.txnDate;
-      document.getElementById('claimDateInput').max = GcordAPI.manilaDateKey();
-      document.getElementById('claimDateInput').disabled = Number(row.dataset.editCount) >= 1;
-      claimForm.querySelector('[type=submit]').disabled = Number(row.dataset.editCount) >= 1;
-      document.getElementById('claimDateError').textContent = Number(row.dataset.editCount) >= 1 ? 'This transaction has already been edited. Date Claimed is locked.' : 'Saving a different claim date uses this transaction?s one permitted edit.';
       document.getElementById('deletedAtDetailRow').hidden = !deleted;
       document.getElementById('deletedByDetailRow').hidden = !deleted;
       document.getElementById('deletionReasonDetailRow').hidden = !deleted;
@@ -1284,7 +1278,9 @@
       if (!selectedTransactionRow) return;
       if (!event.currentTarget.reportValidity()) return;
       const value = id => document.getElementById(id).value.trim();
-      const details = { sender: value('editSender'), sender_number: value('editSenderNumber'), ref: value('editRef'), recipient: value('editRecipient'),
+      const transaction = allTransactionRows.find(tx => String(tx.id) === selectedTransactionRow.dataset.transactionId);
+      if (!transaction) return;
+      const details = { sender: value('editSender'), sender_number: value('editSenderNumber'), ref: transaction.ref, recipient: value('editRecipient'),
         claimant: value('editClaimantName'), number: value('editNumber'),
         amount: value('editAmount'), date: value('editDate'), time: value('editTime'),
         status: value('editStatus'), source: value('editSource'), notes: value('editNotes') };
@@ -1305,27 +1301,53 @@
       finally { submit.disabled = false; }
     });
 
+    const archiveDialog = document.getElementById('deleteReasonDialog');
+    const archiveForm = document.getElementById('deleteReasonForm');
+    const archiveReason = document.getElementById('deleteReason');
+    const archiveError = document.getElementById('archiveError');
+    const archiveSave = archiveForm.querySelector('[type="submit"]');
+    const archiveCancel = archiveForm.querySelector('[data-dialog-close]');
+    function showArchiveError(message) {
+      archiveError.textContent = message;
+      archiveError.hidden = false;
+    }
+
     document.getElementById('confirmDeleteYes')?.addEventListener('click', () => {
       document.getElementById('deleteConfirmDialog').close();
-      document.getElementById('deleteReason').value = '';
-      document.getElementById('deleteReasonDialog').showModal();
-      document.getElementById('deleteReason').focus();
+      archiveReason.value = '';
+      archiveError.hidden = true;
+      archiveDialog.showModal();
+      archiveReason.focus();
     });
-    document.getElementById('deleteReasonForm')?.addEventListener('submit', async (event) => {
+    archiveDialog.addEventListener('cancel', (event) => {
+      if (archiveSave.disabled) event.preventDefault();
+    });
+    archiveForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (!selectedTransactionRow) return;
-      const reasonField = document.getElementById('deleteReason');
-      const reason = reasonField.value.trim();
-      if (!reason) { reasonField.focus(); return; }
-      const submit = event.currentTarget.querySelector('[type="submit"]'); submit.disabled = true;
+      if (!selectedTransactionRow || archiveSave.disabled) return;
+      const reason = archiveReason.value.trim();
+      if (!reason) {
+        showArchiveError('Enter a reason for archiving this transaction.');
+        archiveReason.focus();
+        return;
+      }
+      archiveError.hidden = true;
+      archiveSave.disabled = archiveCancel.disabled = archiveReason.readOnly = true;
+      archiveSave.textContent = 'Saving…';
       try {
         await GcordAPI.softDeleteTransaction(selectedTransactionRow.dataset.transactionId, reason);
-        document.getElementById('deleteReasonDialog').close();
-        transactionCategory = 'deleted';
-        await renderTransactions();
-        showTransactionNotice('Transaction moved to Archived Transactions successfully.', 'success');
-      } catch (error) { showTransactionNotice(error.message || 'Could not archive the transaction.', 'error'); }
-      finally { submit.disabled = false; }
+      } catch (error) {
+        showArchiveError(error.message || 'Could not archive the transaction. Try again.');
+        return;
+      } finally {
+        archiveSave.disabled = archiveCancel.disabled = archiveReason.readOnly = false;
+        archiveSave.textContent = 'Save';
+      }
+      archiveDialog.close();
+      selectedTransactionRow = null;
+      transactionCategory = 'deleted';
+      await renderTransactions();
+      showTransactionNotice('Transaction moved to Archived Transactions successfully.', 'success');
     });
     document.querySelectorAll('[data-dialog-close]').forEach((button) => button.addEventListener('click', () => {
       document.getElementById(button.dataset.dialogClose)?.close();
@@ -1380,7 +1402,7 @@
       <div class="transaction-detail-row"><strong>Amount:</strong><span id="detailAmount"></span></div>
       <div class="transaction-detail-row"><strong>Sender:</strong><span id="detailSender"></span></div><div class="transaction-detail-row"><strong>Sender mobile:</strong><span id="detailSenderNumber"></span></div>
       <div class="transaction-detail-row"><strong>Receipt verification:</strong><span id="detailReceiptVerification"></span></div>
-      <div class="transaction-detail-row"><strong>Date Claimed:</strong><span id="detailDateClaimed"></span></div><form id="claimDateForm"><label>Date Claimed<input type="date" id="claimDateInput" required></label><div class="txn-dialog-actions"><button type="submit" class="primary">Save</button><button type="reset">Cancel</button></div><p id="claimDateError" role="status"></p></form>
+      <div class="transaction-detail-row"><strong>Date Claimed:</strong><span id="detailDateClaimed"></span></div>
       <div class="transaction-detail-row" id="deletedAtDetailRow" hidden><strong>Archived:</strong><span id="detailDeletedAt"></span></div>
       <div class="transaction-detail-row" id="deletedByDetailRow" hidden><strong>Archived by:</strong><span id="detailDeletedBy"></span></div>
       <div class="transaction-detail-row" id="deletionReasonDetailRow" hidden><strong>Reason:</strong><span id="detailDeletionReason"></span></div>
@@ -1396,7 +1418,7 @@
     <p id="editTransactionHelp">Update the transaction details below.</p>
     <div class="txn-edit-grid">
       <label>Sender name<input id="editSender" name="sender" maxlength="160"></label><label>Sender mobile number<input id="editSenderNumber" name="sender_number" inputmode="numeric" pattern="09[0-9]{9}" maxlength="11"></label>
-      <label>Reference number<input id="editRef" name="ref" inputmode="numeric" pattern="[0-9]{13}" maxlength="13" required></label>
+      <label>Reference number<input id="editRef" readonly></label>
       <label>Recipient / GCash owner<input id="editRecipient" name="recipient" maxlength="160" required></label>
       <label>Claimant name<input id="editClaimantName" name="claimant" required maxlength="160" autocomplete="name"></label>
       <label>Recipient phone number<input id="editNumber" name="number" type="tel" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" required></label>
@@ -1421,7 +1443,8 @@
     <h2 id="deleteReasonTitle">Reason for archiving</h2>
     <p>This reason, the time, and your account will be saved in the audit history.</p>
     <label for="deleteReason">Archive reason</label>
-    <textarea id="deleteReason" name="reason" maxlength="500" required></textarea>
+    <textarea id="deleteReason" name="reason" maxlength="500" required aria-describedby="archiveError"></textarea>
+    <div id="archiveError" class="txn-edit-error" role="alert" hidden></div>
     <div class="txn-dialog-actions"><button type="button" data-dialog-close="deleteReasonDialog">Cancel</button><button class="danger" type="submit">Save</button></div>
   </form>
 </dialog>

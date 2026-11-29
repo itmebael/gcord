@@ -35,6 +35,6 @@ See [the 37-item revision and verification report](database/REVISION_STATUS_2026
 
 Run [database/APPLY_ALL_REVISIONS.sql](database/APPLY_ALL_REVISIONS.sql) in the existing Supabase project, then deploy the revised files together. Follow [database/APPLY_REVISIONS.md](database/APPLY_REVISIONS.md) for backend keys, Google callback configuration and automatic archiving/log retention. Never run the destructive base schema on an existing database.
 
-Secure scanning now also requires SUPABASE_SERVICE_ROLE_KEY on the server. Use .env.example as the variable template; keep real keys in .env.local or the deployment environment. Scanned references are bound to a single-use backend extraction proof. Image recognition does not prove payment authenticity; receipts remain flagged for verification.
+Secure scanning requires `SUPABASE_SECRET_KEY` or the legacy `SUPABASE_SERVICE_ROLE_KEY` on the server. Use `.env.example` as the variable template and keep real keys in `.env.local` or the deployment environment. Scanned references are bound to a single-use backend extraction proof and receipts remain flagged for payment verification.
 
 Run npm test for regression/PostgreSQL checks and npm run test:browser for headless Edge acceptance checks. npm run build:sql regenerates the migration bundle.

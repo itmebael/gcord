@@ -51,18 +51,30 @@ CREATE TRIGGER z_transaction_revision_guard BEFORE INSERT OR UPDATE ON public.tr
 REVOKE ALL ON FUNCTION public.app_transaction_revision_guard() FROM PUBLIC,anon,authenticated;
 CREATE OR REPLACE FUNCTION public.app_log_transaction_revision()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-DECLARE actor bigint:=public.app_current_user_id(); code text;
+DECLARE actor bigint:=public.app_current_user_id(); code text; description text; event_status public.system_logs.status%TYPE:='success';
 BEGIN
- IF TG_OP='INSERT' THEN code:=CASE WHEN NEW.status::text='duplicate' THEN 'DUPLICATE_BLOCKED' ELSE 'TRANSACTION_CREATED' END; actor:=COALESCE(actor,NEW.created_by_user_id);
+ IF TG_OP='INSERT' THEN
+  actor:=COALESCE(actor,NEW.created_by_user_id);
+  IF NEW.status::text='duplicate' THEN
+   code:='DUPLICATE_BLOCKED'; description:='Duplicate transaction blocked'; event_status:='warning';
+  ELSE
+   code:='TRANSACTION_CREATED';
+   description:=CASE NEW.source::text
+    WHEN 'manual' THEN 'Manual transaction saved'
+    WHEN 'scan' THEN 'Transaction saved from a scanned receipt'
+    WHEN 'upload' THEN 'Transaction saved from an uploaded receipt'
+    ELSE 'Transaction created' END;
+  END IF;
  ELSIF NEW.is_deleted AND NOT OLD.is_deleted THEN
   IF COALESCE(current_setting('gcord.maintenance',true),'')='on' THEN
-   code:='TRANSACTION_AUTOMATICALLY_ARCHIVED'; actor:=NULL;
-  ELSE code:='TRANSACTION_ARCHIVED'; END IF;
- ELSIF NEW.edit_count>OLD.edit_count THEN code:='TRANSACTION_UPDATED';
+   code:='TRANSACTION_AUTOMATICALLY_ARCHIVED'; description:='Transaction archived by scheduled maintenance'; actor:=NULL;
+  ELSE code:='TRANSACTION_ARCHIVED'; description:='Transaction archived'; END IF;
+ ELSIF NEW.edit_count>OLD.edit_count THEN code:='TRANSACTION_UPDATED'; description:='Transaction details updated';
  ELSE RETURN NEW; END IF;
- INSERT INTO public.system_logs(actor_user_id,actor_name,actor_role,action_code,message,transaction_id,meta_json)
- VALUES(actor,COALESCE((SELECT full_name FROM public.users WHERE id=actor),'Scheduled maintenance'),(SELECT role FROM public.users WHERE id=actor),code,replace(code,'_',' '),NEW.id,
- jsonb_build_object('before',CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD) ELSE NULL END,'after',to_jsonb(NEW)));
+ INSERT INTO public.system_logs(actor_user_id,actor_name,actor_role,action_code,message,status,transaction_id,meta_json)
+ VALUES(actor,COALESCE((SELECT full_name FROM public.users WHERE id=actor),CASE WHEN code='TRANSACTION_AUTOMATICALLY_ARCHIVED' THEN 'Scheduled maintenance' END),(SELECT role FROM public.users WHERE id=actor),code,description,event_status,NEW.id,
+ jsonb_build_object('reference',NEW.ref_no,'source',NEW.source,'archive_reason',CASE WHEN NEW.is_deleted THEN NEW.deletion_reason END,
+ 'before',CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD)-'receipt_proof' ELSE NULL END,'after',to_jsonb(NEW)-'receipt_proof'));
  RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS transaction_revision_log ON public.transactions;

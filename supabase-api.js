@@ -640,11 +640,18 @@
   }
 
   async function softDeleteTransaction(id, reason) {
+    var timeout = AbortSignal.timeout(15000);
     var result = await requireClient().rpc('app_soft_delete_transaction', {
       p_transaction_id: id,
       p_reason: String(reason || '').trim()
-    });
-    if (result.error) throw result.error;
+    }).abortSignal(timeout);
+    if (result.error) {
+      if (timeout.aborted) throw new Error('Saving timed out. Refresh the transaction list and check Archived Transactions before trying again.');
+      if (result.error.code === 'PGRST202' || result.error.code === '42883') {
+        throw new Error('Archiving is unavailable. Ask an administrator to apply the transaction management database update.');
+      }
+      throw result.error;
+    }
     return true;
   }
 
