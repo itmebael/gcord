@@ -20,6 +20,13 @@ BEGIN
  END IF;
 END $preflight$;
 
+-- Source: 20261130_transaction_claim_columns.sql
+-- Add the claim fields required by the transaction triggers on older databases.
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS claimed_at timestamptz,
+  ADD COLUMN IF NOT EXISTS claimed_by_name varchar(160);
+
+
 -- Source: transaction_management_enhancements.sql
 -- Transaction Management: actual receipt time, soft deletes, and audit history.
 -- Run in Supabase SQL Editor after the existing GCORD schema migrations.

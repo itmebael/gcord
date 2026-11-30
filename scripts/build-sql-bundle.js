@@ -1,5 +1,6 @@
 const fs=require('node:fs');
 const files=[
+ '20261130_transaction_claim_columns.sql',
  'transaction_management_enhancements.sql','edit_transaction_details.sql',
  '20261108_transaction_safeguards.sql','20261108_registration_age.sql','20261108_registration_rejection.sql',
  '20261108_operations.sql','record_duplicate_scan.sql','20261108_receipt_provenance.sql','20261108_google_auth.sql',

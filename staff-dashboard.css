@@ -16,12 +16,16 @@ body { background: radial-gradient(ellipse at 0 0, #bed9ff, transparent 65%), li
 .overview .stat-card span { font-size: 11px; line-height: 1.5; letter-spacing: .045em; color: #56718b; }
 .overview .stat-card strong { margin: 0; font-size: clamp(23px, 2.4vw, 34px); line-height: 1.12; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .overview .stat-card small { color: #526e88; font-size: 11px; }
-.staff-stat-heading { display: flex; align-items: center; gap: 10px; }
-.staff-stat-icon { display: grid; place-items: center; flex: 0 0 36px; height: 36px; background: #dff8ef; color: #009d75; border-radius: 50%; font-style: normal; font-size: 20px; }
-.staff-stat-icon.cash { color: #c97b00; background: #fff3df; }
+.staff-overview .stat-head { display: flex; flex-wrap: wrap; gap: 10px; }
+.staff-overview .stat-icon { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 13px; font-size: 19px; font-weight: 800; }
+.staff-overview .stat-total .stat-icon { color: #fff; background: #ffffff24; }
+.staff-overview .stat-verified .stat-icon { color: #15734f; background: #d9f2e5; }
+.staff-overview .stat-icon.cash { color: #9c5800; background: #fff3df; }
 .staff-meter { height: 7px; border-radius: 8px; background: #e2ebf3; overflow: hidden; }
 .staff-meter i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #428fff, #0052cc); }
-.staff-meter.danger i { background: linear-gradient(90deg, #ff8187, #ea3947); }
+.staff-overview .stat-total .staff-meter i { background: #93c5fd; }
+.staff-overview .stat-verified .staff-meter i { background: #289e74; }
+.staff-overview .staff-meter { flex-shrink: 0; }
 .staff-panels { display: grid; gap: 20px; min-width: 0; }
 .staff-panels .panel { min-width: 0; margin: 0; border-radius: 22px; background: #eaf6ffbb; padding: 20px; }
 .staff-panel-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
@@ -53,5 +57,5 @@ body.notifications-open .dashboard-grid { grid-template-columns: minmax(0, 1fr);
 @media (max-width: 1200px) { .overview { grid-template-columns: minmax(0, 1fr); } .staff-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 @media (max-width: 1000px) { .staff-panels { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 840px) { .staff-topbar { padding-left: 60px; } .staff-banner { padding: 20px; } .staff-topbar .welcome { text-align: left; font-size: 13px; } }
-@media (max-width: 520px) { .staff-banner { align-items: stretch; flex-direction: column; gap: 16px; } .staff-scan-link { text-align: center; } .overview .stats { gap: 10px; } .overview .stat-card { padding: 15px; border-radius: 18px; } .staff-stat-heading { align-items: flex-start; flex-direction: column; } .staff-topbar .top-icons { gap: 8px; } .staff-topbar .welcome { font-size: 12px; } .staff-panels .panel { padding: 15px; } }
+@media (max-width: 520px) { .staff-banner { align-items: stretch; flex-direction: column; gap: 16px; } .staff-scan-link { text-align: center; } .overview .stats { gap: 10px; } .overview .stat-card { padding: 15px; border-radius: 18px; } .staff-topbar .top-icons { gap: 8px; } .staff-topbar .welcome { font-size: 12px; } .staff-panels .panel { padding: 15px; } }
 @media (max-width: 360px) { .overview .stats { grid-template-columns: minmax(0, 1fr); } }

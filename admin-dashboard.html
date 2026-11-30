@@ -551,54 +551,11 @@
 .outcome-track { grid-column: 1 / -1; height: 18px; border-radius: 9px; background: #e8eef5; overflow: hidden; }
 .outcome-track span { display: block; height: 100%; background: #20976b; }
 .outcome-track .duplicate-fill { background: #c34f69; }
-#dailyTransactionGraph { display: block; width: 100%; height: clamp(110px, 18vw, 150px); }
-.daily-counts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 8px 0 0; padding: 0; list-style: none; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
-.daily-counts time { display: block; color: #53677f; }
 @media (max-width: 900px) { .panels.dashboard-charts { grid-template-columns: minmax(0, 1fr); } }
 </style>
   <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="dashboard-statistics.css" />
 <style>
-  .admin-overview .page-banner {
-    padding: clamp(22px, 4vw, 42px);
-    border-radius: 24px;
-    background: radial-gradient(ellipse at 88% 5%, #60a5fa75, transparent 46%), linear-gradient(115deg, #082b64, var(--sidebar) 70%, #1765d5);
-    box-shadow: 0 22px 42px -26px #06449680;
-  }
-  .admin-overview .page-banner::before { content: none; }
-  .admin-overview .page-banner h1 { font-size: clamp(28px, 4vw, 46px); }
-  .admin-overview .page-banner p { position: relative; margin: 8px 0 0; color: #e6f1ff; font-size: 14px; }
-  .admin-overview .content-grid .stats {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
-    grid-auto-rows: 1fr;
-    align-items: stretch;
-    gap: 14px;
-  }
-  .admin-overview .content-grid .stat-card {
-    grid-column: auto;
-    min-height: 174px;
-    padding: clamp(14px, 2vw, 22px);
-    gap: 11px;
-    border: 1px solid #dce7f5;
-    border-radius: 18px;
-    background: #fff;
-    box-shadow: 0 12px 26px -22px #123e7875;
-    justify-content: flex-start;
-  }
-  .admin-overview .content-grid .stat-total {
-    grid-column: auto;
-    border-color: #195dbe;
-    background: radial-gradient(circle at 90% 12%, #3786f2 0, transparent 44%), linear-gradient(120deg, #0a367b, var(--sidebar));
-  }
-  .admin-overview .content-grid .stat-rate { background: linear-gradient(145deg, #fff, #e8f2ff); }
-  .admin-overview .content-grid .stat-verified { background: #f3fcf8; border-color: #d3ebdf; }
-  .admin-overview .content-grid .stat-value { color: #102b49; font-size: clamp(26px, 3vw, 42px); }
-  .admin-overview .content-grid .stat-total :is(.stat-label, .stat-note) { color: #eef6ff; }
-  .admin-overview .content-grid .stat-total .stat-bar { background: #ffffff35; }
-  .admin-overview .content-grid .stat-total .stat-value { color: #fff; }
-  .admin-overview .stat-rate .stat-icon { color: #1859ae; background: #dbeaff; font-size: 19px; font-weight: 800; }
-  .admin-overview .stat-head { align-items: center; }
-  .admin-overview .stat-bar { margin-top: auto; }
   .admin-overview .dashboard-charts { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 14px; }
   .admin-overview .dashboard-charts .panel {
     align-self: stretch;
@@ -751,6 +708,7 @@
 <script src="admin-sidebar.js?v=20261012-system-logs-sidebar"></script>
 <script src="admin-topbar.js?v=20261012-system-logs-sidebar"></script>
 <script src="sidebar.js"></script>
+<script src="dashboard-trend.js"></script>
 <script>
 (function () {
   if (!GcordAPI.requireAuth({ adminOnly: true })) return;
@@ -769,56 +727,11 @@
         (data.totalTransactions ? count / data.totalTransactions * 100 : 0) + '%';
     });
 
-    var counts = document.getElementById('dailyTransactionCounts');
-    var graph = document.getElementById('dailyTransactionGraph');
-    var context = graph.getContext('2d');
-    var max = Math.max(1, ...data.transactions.map(function (day) { return day.count; }));
-    var dateLabel = new Intl.DateTimeFormat('en-PH', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
-    var points = data.transactions.map(function (day, index) {
-      var item = document.createElement('li');
-      var time = document.createElement('time');
-      time.dateTime = day.txnDate;
-      time.textContent = dateLabel.format(new Date(day.txnDate + 'T00:00:00Z'));
-      var value = document.createElement('strong');
-      value.textContent = day.count.toLocaleString();
-      item.append(time, value);
-      counts.appendChild(item);
-      return [(index + .5) * graph.width / data.transactions.length, 190 - day.count / max * 180];
-    });
-
-    if (context) {
-      var area = context.createLinearGradient(0, 10, 0, 190);
-      area.addColorStop(0, 'rgba(23, 101, 213, .30)');
-      area.addColorStop(1, 'rgba(23, 101, 213, 0)');
-      context.beginPath();
-      context.moveTo(points[0][0], 190);
-      points.forEach(function (point) { context.lineTo(...point); });
-      context.lineTo(points[points.length - 1][0], 190);
-      context.closePath();
-      context.fillStyle = area;
-      context.fill();
-      context.strokeStyle = '#dce5ef';
-      [10, 100, 190].forEach(function (y) {
-        context.beginPath();
-        context.moveTo(0, y);
-        context.lineTo(graph.width, y);
-        context.stroke();
-      });
-      context.beginPath();
-      points.forEach(function (point, index) {
-        if (index === 0) context.moveTo(...point);
-        else context.lineTo(...point);
-      });
-      context.strokeStyle = '#1765d5';
-      context.lineWidth = 4;
-      context.stroke();
-      context.fillStyle = '#1765d5';
-      points.forEach(function (point) {
-        context.beginPath();
-        context.arc(point[0], point[1], 6, 0, Math.PI * 2);
-        context.fill();
-      });
-    }
+    renderDailyTransactionGraph(
+      document.getElementById('dailyTransactionGraph'),
+      document.getElementById('dailyTransactionCounts'),
+      data.transactions
+    );
     document.getElementById('dashboardCharts').hidden = false;
   }
 

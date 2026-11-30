@@ -197,6 +197,31 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   await staffContext.route('**/*',routeHandler);
   const staffPage=await staffContext.newPage();staffPage.on('pageerror',error=>errors.push(error.message));
   await staffPage.goto(base+'/admin-reports.html',{waitUntil:'domcontentloaded'});await staffPage.waitForURL('**/dashboard.html');
+  await staffPage.waitForFunction(() => Number(document.querySelector('#overviewTotal').textContent) > 0);
+  const staffSummary = staffPage.getByRole('region', {name:'Your transaction summary'});
+  assert.equal(await staffSummary.locator('.stat-card').count(), 5);
+  assert.equal(await staffSummary.getByText('Duplicates Blocked').count(), 0);
+  assert.match(await staffSummary.locator('.stat-total').evaluate(card => getComputedStyle(card).backgroundImage), /linear-gradient/);
+  const dailyCounts = staffPage.locator('#staffDailyCounts li');
+  await staffPage.locator('#staffDailyTrend').waitFor({state:'visible'});
+  assert.equal(await dailyCounts.count(), 7);
+  await staffPage.evaluate(() => {
+   const today = GcordAPI.manilaDateKey();
+   renderStaffOverview([{status:'verified', amount:51320, txnDate:today}]);
+  });
+  assert.equal(await dailyCounts.count(), 7);
+  assert.equal(await dailyCounts.last().locator('strong').textContent(), '1');
+  for (const width of [440, 1440]) {
+   await staffPage.setViewportSize({width, height:956});
+   const bounds = await staffSummary.boundingBox();
+   assert(bounds && bounds.x + bounds.width <= width);
+   const columns = await staffSummary.evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+   assert.equal(columns, width === 1440 ? 5 : 2);
+   assert(await staffSummary.locator('.stat-cash .stat-value').evaluateAll(values =>
+    values.every(value => getComputedStyle(value).whiteSpace === 'nowrap' && value.scrollWidth <= value.clientWidth)
+   ));
+  }
+  await staffPage.setViewportSize({width:440,height:956});
   await staffPage.goto(base+'/scan.html',{waitUntil:'domcontentloaded'});
   await staffPage.locator('.staff-page-topbar .account-toggle').waitFor({state:'visible'});
   await staffPage.locator('[data-mode=manual]').click();
