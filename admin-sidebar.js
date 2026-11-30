@@ -8,7 +8,6 @@
     reports: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15v4M12 11v8M16 7v12"/></svg>',
     transactions: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M17 7H5m0 0 4-4M5 7l4 4M7 17h12m0 0-4-4m4 4-4 4"/></svg>',
     scan: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/><path d="M8 12h8"/></svg>',
-    duplicate: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 9v5M12 17h.01"/></svg>',
     notification: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
     profile: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>',
     logout: '<svg width="24" height="24" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>'
@@ -22,7 +21,6 @@
         { page: 'admin-management', href: 'admin-management.html', label: 'User Management', icon: ICON.admin },
         { page: 'transactions', href: 'dashboard.html#transactions', label: 'Transaction', icon: ICON.transactions },
         { page: 'scan', href: 'scan.html', label: 'Scan and Records', icon: ICON.scan },
-        { page: 'duplicate', href: 'duplicate.html', label: 'Duplicate Management', icon: ICON.duplicate },
         { page: 'admin-reports', href: 'admin-reports.html', label: 'Reports', icon: ICON.reports },
       ]
     },

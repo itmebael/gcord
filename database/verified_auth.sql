@@ -19,10 +19,10 @@ END $$;
 CREATE OR REPLACE FUNCTION public.app_validate_new_password(p_password text)
 RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 BEGIN
-  IF p_password IS NULL OR length(p_password)<12 OR octet_length(p_password)>72
+  IF p_password IS NULL OR length(p_password)<8 OR octet_length(p_password)>72
     OR p_password !~ '[A-Z]' OR p_password !~ '[a-z]' OR p_password !~ '[0-9]'
     OR p_password !~ '[^A-Za-z0-9[:space:]]' THEN
-    RAISE EXCEPTION 'Use 12 or more characters, uppercase, lowercase, a number and a special character (maximum 72 bytes).';
+    RAISE EXCEPTION 'Use 8 or more characters, uppercase, lowercase, a number and a special character (maximum 72 bytes).';
   END IF;
 END $$;
 CREATE OR REPLACE FUNCTION public.app_complete_verified_signup(p_details jsonb, p_password text)

@@ -523,13 +523,8 @@
   .content-grid .stat-verified { background: linear-gradient(145deg, #FFFFFF, #EDF9F3); border-color: #CDEADC; }
   .stat-verified .stat-icon { color: #15734F; background: #D9F2E5; }
   .content-grid .stat-verified .stat-value { color: #126443; }
-  .content-grid .stat-duplicate { background: linear-gradient(145deg, #FFFFFF, #FFF1F2); border-color: #F1D8DC; }
-  .stat-duplicate .stat-icon { color: #B13E55; background: #FBE2E7; }
-  .content-grid .stat-duplicate .stat-value { color: #A22F49; }
   .stat-verified .stat-bar > span { background: #289E74; }
   .stat-verified .stat-bar { background: #D9EDE3; }
-  .stat-duplicate .stat-bar { background: #F2DFE4; }
-  .stat-duplicate .stat-bar > span { background: #D4657C; }
   .content-grid .panel { background: #FFFFFF; border: 1px solid #E1EAF3; box-shadow: 0 8px 24px -18px rgba(24,55,91,.22); }
   .panel-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
   .panel-heading .panel-title { margin: 0; }
@@ -574,12 +569,14 @@
   .admin-overview .page-banner h1 { font-size: clamp(28px, 4vw, 46px); }
   .admin-overview .page-banner p { position: relative; margin: 8px 0 0; color: #e6f1ff; font-size: 14px; }
   .admin-overview .content-grid .stats {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+    grid-auto-rows: 1fr;
+    align-items: stretch;
     gap: 14px;
   }
   .admin-overview .content-grid .stat-card {
-    grid-column: span 3;
-    min-height: 136px;
+    grid-column: auto;
+    min-height: 174px;
     padding: clamp(14px, 2vw, 22px);
     gap: 11px;
     border: 1px solid #dce7f5;
@@ -589,18 +586,16 @@
     justify-content: flex-start;
   }
   .admin-overview .content-grid .stat-total {
-    grid-column: span 8;
-    min-height: 174px;
+    grid-column: auto;
     border-color: #195dbe;
     background: radial-gradient(circle at 90% 12%, #3786f2 0, transparent 44%), linear-gradient(120deg, #0a367b, var(--sidebar));
   }
-  .admin-overview .content-grid .stat-rate { grid-column: span 4; background: linear-gradient(145deg, #fff, #e8f2ff); }
+  .admin-overview .content-grid .stat-rate { background: linear-gradient(145deg, #fff, #e8f2ff); }
   .admin-overview .content-grid .stat-verified { background: #f3fcf8; border-color: #d3ebdf; }
-  .admin-overview .content-grid .stat-duplicate { background: #fff5f8; border-color: #f3dae4; }
   .admin-overview .content-grid .stat-value { color: #102b49; font-size: clamp(26px, 3vw, 42px); }
   .admin-overview .content-grid .stat-total :is(.stat-label, .stat-note) { color: #eef6ff; }
   .admin-overview .content-grid .stat-total .stat-bar { background: #ffffff35; }
-  .admin-overview .content-grid .stat-total .stat-value { color: #fff; font-size: clamp(36px, 5vw, 58px); }
+  .admin-overview .content-grid .stat-total .stat-value { color: #fff; }
   .admin-overview .stat-rate .stat-icon { color: #1859ae; background: #dbeaff; font-size: 19px; font-weight: 800; }
   .admin-overview .stat-head { align-items: center; }
   .admin-overview .stat-bar { margin-top: auto; }
@@ -619,14 +614,10 @@
   .admin-overview .outcome-track span { border-radius: inherit; background: linear-gradient(90deg, #15795c, #32ae81); }
   .admin-overview .outcome-track .duplicate-fill { background: linear-gradient(90deg, #a63861, #db6489); }
   .admin-overview .daily-counts { gap: 3px; color: #214979; }
-  @media (max-width: 1050px) {
-    .admin-overview .content-grid .stat-card { grid-column: span 6; }
-  }
   @media (max-width: 760px) {
     .admin-overview .dashboard-charts { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 460px) {
-    .admin-overview .content-grid :is(.stat-total, .stat-rate) { grid-column: 1 / -1; }
     .admin-overview .content-grid .stats { gap: 8px; }
     .admin-overview .stat-head { flex-wrap: wrap; gap: 7px; }
   }
@@ -717,15 +708,6 @@
 
           </article>
 
-          <article class="stat-card stat-duplicate">
-            <div class="stat-head">
-              <div class="stat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM9 9l6 6m0-6-6 6"/></svg></div>
-              <span class="stat-label">Duplicates Blocked</span>
-            </div>
-            <strong class="stat-value" id="dashDup">0</strong>
-
-            <div class="stat-bar dup" aria-hidden="true"><span id="dashDupBar" style="width:0%"></span></div>
-          </article>
           <article class="stat-card stat-verified" aria-label="Verified Transactions">
             <div class="stat-head">
               <div class="stat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div>
@@ -848,16 +830,11 @@
       document.getElementById('dashTotalStaff').textContent = String(data.totalStaff);
       document.getElementById('dashTotalTx').textContent = Number(data.totalTransactions).toLocaleString();
       document.getElementById('dashVerified').textContent = Number(data.verifiedTransactions).toLocaleString();
-      document.getElementById('dashDup').textContent = String(data.duplicateBlocked);
 
       document.getElementById('dashRate').textContent = (data.totalTransactions ? data.verifiedTransactions / data.totalTransactions * 100 : 0).toFixed(1) + '%';
       document.querySelectorAll('.stat-value').forEach(function (el) { el.removeAttribute('aria-busy'); });
       var txPct = data.totalTransactions ? 100 : 0;
-      var dupPct = data.totalTransactions
-        ? Math.round((data.duplicateBlocked / data.totalTransactions) * 100)
-        : 0;
       document.getElementById('dashTxBar').style.width = txPct + '%';
-      document.getElementById('dashDupBar').style.width = dupPct + '%';
       document.getElementById('dashVerifiedBar').style.width = (data.totalTransactions ? Math.round(data.verifiedTransactions / data.totalTransactions * 100) : 0) + '%';
 
     } catch (err) {

@@ -1357,7 +1357,7 @@
       <div id="suPasswordStrength" class="password-strength" aria-live="polite"></div>
       <ul id="suPasswordRules" class="password-rules" aria-label="Password requirements">
         <li class="password-rules-title">Password must contain:</li>
-        <li data-rule="length">At least 12 characters</li>
+        <li data-rule="length">At least 8 characters</li>
         <li data-rule="upper">One uppercase letter (A–Z)</li>
         <li data-rule="lower">One lowercase letter (a–z)</li>
         <li data-rule="number">One number (0–9)</li>
@@ -1797,7 +1797,7 @@ function togglePwd() {
   function updatePasswordFeedback() {
     const value = passwordInput.value;
     const checks = {
-      length: Array.from(value).length >= 12,
+      length: Array.from(value).length >= 8,
       upper: /[A-Z]/.test(value),
       lower: /[a-z]/.test(value),
       number: /\d/.test(value),

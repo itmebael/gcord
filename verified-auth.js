@@ -8,9 +8,9 @@
     return identity;
   }
   function strong(password) {
-    return Array.from(password).length>=12 && new TextEncoder().encode(password).length<=72 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9\s]/.test(password);
+    return Array.from(password).length>=8 && new TextEncoder().encode(password).length<=72 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9\s]/.test(password);
   }
-  function checkPassword(password) { if(!strong(password))throw new Error('Use at least 12 characters, uppercase, lowercase, a number and a special character (maximum 72 bytes).'); }
+  function checkPassword(password) { if(!strong(password))throw new Error('Use at least 8 characters, uppercase, lowercase, a number and a special character (maximum 72 bytes).'); }
   function modal(title, html) {
     var d=document.createElement('dialog');d.className='identity-dialog';d.setAttribute('aria-label',title);
     var heading=document.createElement('h2');heading.textContent=title;d.appendChild(heading);
@@ -75,7 +75,7 @@
     } finally {await client().auth.signOut({scope:'local'});}
   }
   function reset(){
-    var ui=modal('Reset your password','<p>Verify your account email before setting a new password.</p><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>New password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label><label>Confirm password<input name="confirm" type="password" autocomplete="new-password" required></label><p>Use 12+ characters with uppercase, lowercase, a number and a special character.</p>');
+    var ui=modal('Reset your password','<p>Verify your account email before setting a new password.</p><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><label>Confirm password<input name="confirm" type="password" autocomplete="new-password" required></label><p>Use 8+ characters with uppercase, lowercase, a number and a special character.</p>');
     ui.submit.textContent='Send verification code';
     ui.dialog.addEventListener('close',function(){ui.dialog.remove();});
     ui.form.onsubmit=async function(e){e.preventDefault();if(ui.submit.disabled)return;

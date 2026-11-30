@@ -8,6 +8,7 @@ const users=[{...session,username:'admin',status:'active',created_at:'2026-01-01
 let transactions=Array.from({length:23},(_,i)=>({id:i+1,ref_no:String(1000000000000+i),recipient_name:'GCash Owner',recipient_number:'09123456789',sender_name:'Sender User',sender_number:'09123456789',claimant_name:'Customer Name',amount:100,txn_date:i<11?'2026-10-01':'2026-10-02',txn_time:'10:00:00',status:i%5===0?'duplicate':'verified',source:'manual',notes:'',created_by_user_id:2,created_at:'2026-10-03T10:00:00Z',is_deleted:i>=21,edit_count:0,claimed_at:'2026-10-03T10:00:00Z',receipt_verification_status:'not_applicable'})).reverse();
 let policy={monthly_archive:false,retention_schedule:'monthly',retention_months:12,retention_action:'archive'};
 const logs=Array.from({length:25},(_,i)=>({id:i+1,actor_user_id:2,actor_name:'Staff User',actor_role:'staff',action_code:'TRANSACTION_CREATED',message:'Created transaction '+i,status:'success',created_at:'2026-10-03T10:00:00Z',is_archived:false}));
+Object.assign(logs[0],{message:'Manual transaction saved',transaction_id:1,meta_json:{reference:'1000000000000',source:'manual'}});
 function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParams).every(([key,value])=>{if(['select','order','limit','offset'].includes(key))return true;var index=value.indexOf('.'),operator=value.slice(0,index),expected=value.slice(index+1),actual=row[key];if(operator==='eq')return String(actual)===expected;if(operator==='gte')return String(actual)>=expected;if(operator==='lte')return String(actual)<=expected;if(operator==='lt')return String(actual)<expected;return true;}));}
 (async()=>{
  const server=spawn(process.execPath,['local-server.js'],{env:{...process.env,PORT:String(port)},windowsHide:true,stdio:'pipe'});
@@ -18,6 +19,7 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   const context=await browser.newContext({viewport:{width:1440,height:900}});
   await context.addInitScript(value=>{if(location.pathname.endsWith('login.html'))localStorage.removeItem('gcord_session');else localStorage.setItem('gcord_session',JSON.stringify(value));},session);
   let hasClaimDate=true;
+  let archiveAttempts=0;
   const routeHandler=async route=>{
    const url=new URL(route.request().url());
    if(url.hostname==='127.0.0.1')return route.continue();
@@ -32,7 +34,11 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
     else if(name==='app_get_operational_policy')data=policy;
     else if(name==='app_set_operational_policy'){policy={monthly_archive:args.p_monthly_archive,retention_schedule:args.p_schedule,retention_months:args.p_months,retention_action:args.p_action};data=null;}
     else if(name==='app_edit_transaction_parties'){const tx=transactions.find(row=>String(row.id)===String(args.p_transaction_id));if(tx.edit_count)return route.fulfill({status:400,json:{message:'Already edited'}});Object.assign(tx,{recipient_name:args.p_details.recipient,sender_name:args.p_details.sender,claimant_name:args.p_details.claimant,edit_count:1});data={id:tx.id};}
-    else if(name==='app_soft_delete_transaction'){transactions.find(row=>String(row.id)===String(args.p_transaction_id)).is_deleted=true;data=null;}
+    else if(name==='app_soft_delete_transaction'){
+     if(++archiveAttempts===1)return route.fulfill({status:403,json:{message:'Archive access denied.'}});
+     Object.assign(transactions.find(row=>String(row.id)===String(args.p_transaction_id)),{is_deleted:true,deletion_reason:args.p_reason});
+     data=null;
+    }
     else if(name==='app_create_transaction'){data={...args.p_details,id:100,status:'verified',is_deleted:false,edit_count:0,created_at:new Date().toISOString(),receipt_verification_status:'not_applicable'};transactions.unshift(data);}
     else if(name==='app_change_password')data={ok:true};
     else if(name==='app_set_claim_date'){transactions.find(row=>String(row.id)===String(args.p_transaction_id)).claimed_at=args.p_date+'T00:00:00Z';data=null;}
@@ -89,10 +95,25 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
       Math.abs((icon.top+icon.bottom)-(text.top+text.bottom))<=2;
   });
   assert.equal(archiveLayout,true,'Archive icon and label fit on one line inside the button');
+  assert.equal(await row.locator('.actions-cell button').count(),2);
+  assert.equal(await row.getByRole('button',{name:'View transaction details'}).count(),1);
   await row.locator('.edit-transaction').click();assert.equal(await page.locator('#editRef').getAttribute('readonly'),'');assert.equal(await page.locator('#editDate').getAttribute('readonly'),'');
   await page.locator('#editSender').fill('Corrected Sender');await page.locator('#editRecipient').fill('Corrected Owner');
   await page.locator('#editClaimantForm button[type=submit]').click();await page.waitForFunction(id=>document.querySelector('[data-transaction-id="'+id+'"] .edit-transaction')?.disabled,id);
-  await page.locator('[data-transaction-id="'+id+'"] .delete-transaction').click();await page.locator('#confirmDeleteYes').click();await page.locator('#deleteReason').fill('Completed transaction');await page.locator('#deleteReasonForm button[type=submit]').click();await page.waitForFunction(()=>document.getElementById('transactionTableTitle').textContent==='Archived Transactions');
+  await page.locator('[data-transaction-id="'+id+'"] .delete-transaction').click();
+  await page.locator('#confirmDeleteYes').click();
+  const archiveReason=page.locator('#deleteReason'), archiveSave=page.locator('#deleteReasonForm button[type=submit]');
+  await archiveReason.fill('   ');
+  await archiveSave.click();
+  assert.equal(await page.locator('#deleteReasonInlineError').innerText(),'This field is required.');
+  await archiveReason.fill('  Completed transaction  ');
+  await archiveSave.click();
+  await page.getByRole('alert').filter({hasText:'Archive access denied.'}).waitFor();
+  assert.equal(await archiveReason.inputValue(),'  Completed transaction  ');
+  await archiveSave.click();
+  await page.locator('#deleteReasonDialog').waitFor({state:'hidden'});
+  await page.waitForFunction(()=>document.getElementById('transactionTableTitle').textContent==='Archived Transactions');
+  assert.equal(transactions.find(row=>String(row.id)===id).deletion_reason,'Completed transaction');
   assert(transactions.find(row=>String(row.id)===id).is_deleted);assert.equal(transactions.length,23);
   const adminCashOut=transactions.find(row=>row.status==='verified' && !row.is_deleted);
   adminCashOut.created_by_user_id=1;
@@ -122,6 +143,10 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   await page.locator('#newPassword').locator('..').locator('.secure-password-toggle').click();assert.equal(await page.locator('#newPassword').getAttribute('type'),'text');
   await page.locator('#confirmPassword').locator('..').locator('.secure-password-toggle').click();assert.equal(await page.locator('#confirmPassword').getAttribute('type'),'text');
   await page.goto(base+'/system-logs.html',{waitUntil:'domcontentloaded'});await page.waitForSelector('.log-table tbody tr');assert.equal(await page.locator('.log-table tbody tr').count(),10);await page.locator('#logsNext').click();assert.equal(await page.locator('#logsPageLabel').textContent(),'Page 2 of 3');
+  await page.locator('#logSearch').fill('1000000000000');
+  assert.equal(await page.locator('.log-table tbody tr').count(),1);
+  assert.equal(await page.locator('.log-action').innerText(),'Manual Entry');
+  await page.locator('#logSearch').clear();
   assert.equal(await page.locator('.admin-topbar').count(),0);
   await page.locator('#logSearch').fill('no matching staff member');
   assert.equal(await page.locator('#logList').textContent(),'No logs match your search.');

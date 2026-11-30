@@ -8,7 +8,7 @@
    - `ROBOFLOW_API_KEY`: the existing OCR workflow key.
    - `ROBOFLOW_WORKFLOW_URL`: the existing workflow endpoint, if it differs from the default.
    - `SUPABASE_URL`: `https://zmbzjqwhxbjjhiqpmsvj.supabase.co` for the existing project.
-   - `SUPABASE_SERVICE_ROLE_KEY`: the existing project's server-only service-role JWT key. Never put it in `supabase-config.js`, commit it, or send it to the browser.
+   - `SUPABASE_SECRET_KEY`: the Supabase project's server-only `sb_secret_...` key. The legacy service-role JWT is also supported through `SUPABASE_SERVICE_ROLE_KEY`. Keep these keys in the deployment environment and redeploy after setting them.
 
    Secure receipt saving fails closed when the backend configuration is missing. Authorized manual entry remains available. Scanning requires recognizable receipt content and a valid application session before consuming OCR resources. The server obtains a single-use database proof binding the extracted reference, date and amount to that user. A proof does not establish that a payment actually occurred. Scanned receipts retain a payment-verification flag until a trusted reconciliation integration is available.
 

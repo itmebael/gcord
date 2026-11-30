@@ -14,7 +14,7 @@ async function callback({search='?code=oauth-code',hash='',user={id:2,role:'staf
  const rejected=await callback({error:'Registration rejected: Missing address'});assert.equal(rejected.saved,undefined);assert.match(rejected.fields.loginError.textContent,/Missing address/);
  const denied=await callback({search:'?error=access_denied&error_description=Google+sign-in+cancelled'});assert.equal(denied.exchanged,0);assert.match(denied.fields.loginError.textContent,/cancelled/);
  const pending=await callback({user:{id:2,role:'staff',verification_status:'pending'}});assert.equal(pending.saved,undefined);assert.match(pending.fields.loginError.textContent,/approval/);
- const checks=missing.context.GcordIdentity;assert.throws(()=>checks.checkPassword('short'),/12 characters/);
+ const checks=missing.context.GcordIdentity;assert.throws(()=>checks.checkPassword('Abc12!x'),/8 characters/); checks.checkPassword('Abc12!xy');
  await assert.rejects(checks.signup({password:'Strong@Test1234',confirm_password:'Strong@Test1234',phone:'09123456789',first_name:'Young',last_name:'User',birthday:'2020-01-01'}),/18 years old/);
  console.log('Authentication PASS: PKCE exchange once, staff/admin redirects, pending/rejected access, new Google registration, provider errors, password and age validation');
 })().catch(error=>{console.error(error);process.exitCode=1});

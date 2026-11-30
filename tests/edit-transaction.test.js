@@ -29,7 +29,7 @@ const vm = require('node:vm');
     renderTransactions: async () => { reloads++; }, showTransactionNotice() {}
   });
   const start = html.indexOf("    transactionTable.addEventListener('click', (event) => {", html.indexOf('function showTransactionNotice'));
-  vm.runInContext(html.slice(start, html.indexOf("    document.getElementById('confirmDeleteYes')", start)), context);
+  vm.runInContext(html.slice(start, html.indexOf("    const archiveDialog =", start)), context);
   function click() {
     context.transactionTable.click({ target: { closest: selector => selector.includes('transaction-row') ? row : selector === '.edit-transaction' ? {} : null } });
   }
@@ -38,7 +38,9 @@ const vm = require('node:vm');
   assert.equal(elements.editTime.value, '20:30:00');
   assert.equal(elements.editAmount.value, 1090.25);
   assert.equal(elements.editNotes.value, 'Original');
+  assert.equal(elements.editRef.readOnly, true);
   assert.equal(elements.editClaimantDialog.open, true);
+  elements.editRef.value = '9999999999999';
   elements.editRecipient.value = 'Corrected owner';
   elements.editClaimantName.value = 'Corrected claimant';
   elements.editAmount.value = '1234.56';

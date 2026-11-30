@@ -25,6 +25,25 @@ END $$;
 REVOKE ALL ON FUNCTION public.app_issue_receipt_proof(jsonb,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.app_issue_receipt_proof(jsonb,text) TO service_role;
 
+CREATE OR REPLACE FUNCTION public.app_log_receipt_failure(p_mode text,p_reason text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE actor bigint:=public.app_current_user_id(); description text;
+BEGIN
+ IF actor IS NULL THEN RAISE EXCEPTION 'Please sign in again.'; END IF;
+ IF p_mode IS NULL OR p_mode NOT IN ('camera','upload') THEN RAISE EXCEPTION 'Invalid receipt mode.'; END IF;
+ description:=CASE p_reason
+  WHEN 'extraction_unavailable' THEN 'Receipt extraction service failed'
+  WHEN 'unreadable_receipt' THEN 'Receipt could not be read or validated'
+  WHEN 'proof_failed' THEN 'Extracted receipt could not be prepared for saving'
+ END;
+ IF description IS NULL THEN RAISE EXCEPTION 'Invalid receipt failure reason.'; END IF;
+ INSERT INTO public.system_logs(actor_user_id,actor_name,actor_role,action_code,message,status,meta_json)
+ SELECT id,full_name,role,'RECEIPT_REJECTED',description,'warning',jsonb_build_object('mode',p_mode,'reason',p_reason)
+ FROM public.users WHERE id=actor;
+END $$;
+REVOKE ALL ON FUNCTION public.app_log_receipt_failure(text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.app_log_receipt_failure(text,text) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.app_validate_transaction_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE proof public.scan_sessions%ROWTYPE; actor bigint:=public.app_current_user_id();

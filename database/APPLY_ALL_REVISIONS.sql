@@ -331,18 +331,30 @@ CREATE TRIGGER z_transaction_revision_guard BEFORE INSERT OR UPDATE ON public.tr
 REVOKE ALL ON FUNCTION public.app_transaction_revision_guard() FROM PUBLIC,anon,authenticated;
 CREATE OR REPLACE FUNCTION public.app_log_transaction_revision()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-DECLARE actor bigint:=public.app_current_user_id(); code text;
+DECLARE actor bigint:=public.app_current_user_id(); code text; description text; event_status public.system_logs.status%TYPE:='success';
 BEGIN
- IF TG_OP='INSERT' THEN code:=CASE WHEN NEW.status::text='duplicate' THEN 'DUPLICATE_BLOCKED' ELSE 'TRANSACTION_CREATED' END; actor:=COALESCE(actor,NEW.created_by_user_id);
+ IF TG_OP='INSERT' THEN
+  actor:=COALESCE(actor,NEW.created_by_user_id);
+  IF NEW.status::text='duplicate' THEN
+   code:='DUPLICATE_BLOCKED'; description:='Duplicate transaction blocked'; event_status:='warning';
+  ELSE
+   code:='TRANSACTION_CREATED';
+   description:=CASE NEW.source::text
+    WHEN 'manual' THEN 'Manual transaction saved'
+    WHEN 'scan' THEN 'Transaction saved from a scanned receipt'
+    WHEN 'upload' THEN 'Transaction saved from an uploaded receipt'
+    ELSE 'Transaction created' END;
+  END IF;
  ELSIF NEW.is_deleted AND NOT OLD.is_deleted THEN
   IF COALESCE(current_setting('gcord.maintenance',true),'')='on' THEN
-   code:='TRANSACTION_AUTOMATICALLY_ARCHIVED'; actor:=NULL;
-  ELSE code:='TRANSACTION_ARCHIVED'; END IF;
- ELSIF NEW.edit_count>OLD.edit_count THEN code:='TRANSACTION_UPDATED';
+   code:='TRANSACTION_AUTOMATICALLY_ARCHIVED'; description:='Transaction archived by scheduled maintenance'; actor:=NULL;
+  ELSE code:='TRANSACTION_ARCHIVED'; description:='Transaction archived'; END IF;
+ ELSIF NEW.edit_count>OLD.edit_count THEN code:='TRANSACTION_UPDATED'; description:='Transaction details updated';
  ELSE RETURN NEW; END IF;
- INSERT INTO public.system_logs(actor_user_id,actor_name,actor_role,action_code,message,transaction_id,meta_json)
- VALUES(actor,COALESCE((SELECT full_name FROM public.users WHERE id=actor),'Scheduled maintenance'),(SELECT role FROM public.users WHERE id=actor),code,replace(code,'_',' '),NEW.id,
- jsonb_build_object('before',CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD) ELSE NULL END,'after',to_jsonb(NEW)));
+ INSERT INTO public.system_logs(actor_user_id,actor_name,actor_role,action_code,message,status,transaction_id,meta_json)
+ VALUES(actor,COALESCE((SELECT full_name FROM public.users WHERE id=actor),CASE WHEN code='TRANSACTION_AUTOMATICALLY_ARCHIVED' THEN 'Scheduled maintenance' END),(SELECT role FROM public.users WHERE id=actor),code,description,event_status,NEW.id,
+ jsonb_build_object('reference',NEW.ref_no,'source',NEW.source,'archive_reason',CASE WHEN NEW.is_deleted THEN NEW.deletion_reason END,
+ 'before',CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD)-'receipt_proof' ELSE NULL END,'after',to_jsonb(NEW)-'receipt_proof'));
  RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS transaction_revision_log ON public.transactions;
@@ -942,6 +954,25 @@ END $$;
 REVOKE ALL ON FUNCTION public.app_issue_receipt_proof(jsonb,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.app_issue_receipt_proof(jsonb,text) TO service_role;
 
+CREATE OR REPLACE FUNCTION public.app_log_receipt_failure(p_mode text,p_reason text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE actor bigint:=public.app_current_user_id(); description text;
+BEGIN
+ IF actor IS NULL THEN RAISE EXCEPTION 'Please sign in again.'; END IF;
+ IF p_mode IS NULL OR p_mode NOT IN ('camera','upload') THEN RAISE EXCEPTION 'Invalid receipt mode.'; END IF;
+ description:=CASE p_reason
+  WHEN 'extraction_unavailable' THEN 'Receipt extraction service failed'
+  WHEN 'unreadable_receipt' THEN 'Receipt could not be read or validated'
+  WHEN 'proof_failed' THEN 'Extracted receipt could not be prepared for saving'
+ END;
+ IF description IS NULL THEN RAISE EXCEPTION 'Invalid receipt failure reason.'; END IF;
+ INSERT INTO public.system_logs(actor_user_id,actor_name,actor_role,action_code,message,status,meta_json)
+ SELECT id,full_name,role,'RECEIPT_REJECTED',description,'warning',jsonb_build_object('mode',p_mode,'reason',p_reason)
+ FROM public.users WHERE id=actor;
+END $$;
+REVOKE ALL ON FUNCTION public.app_log_receipt_failure(text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.app_log_receipt_failure(text,text) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.app_validate_transaction_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE proof public.scan_sessions%ROWTYPE; actor bigint:=public.app_current_user_id();
@@ -999,6 +1030,17 @@ NOTIFY pgrst,'reload schema';
 
 
 -- Source: 20261108_auth_security.sql
+
+CREATE OR REPLACE FUNCTION public.app_validate_new_password(p_password text)
+RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+  IF p_password IS NULL OR length(p_password)<8 OR octet_length(p_password)>72
+    OR p_password !~ '[A-Z]' OR p_password !~ '[a-z]' OR p_password !~ '[0-9]'
+    OR p_password !~ '[^A-Za-z0-9[:space:]]' THEN
+    RAISE EXCEPTION 'Use 8 or more characters, uppercase, lowercase, a number and a special character (maximum 72 bytes).';
+  END IF;
+END $$;
+REVOKE ALL ON FUNCTION public.app_validate_new_password(text) FROM PUBLIC,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION app_login(p_identifier TEXT, p_password TEXT)
 RETURNS TABLE (
