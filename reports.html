@@ -389,10 +389,6 @@
     color: #1e9b72;
     background: var(--status);
   }
-  .status-pill.duplicate {
-    color: #ea4f54;
-    background: var(--danger-bg);
-  }
   .view-details {
     border: 0;
     background: transparent;
@@ -560,10 +556,9 @@
         <div class="summary-grid" aria-label="Selected period totals">
           <article class="summary-card"><span>Total transactions</span><strong id="reportTotal">—</strong><small>In the selected period</small></article>
           <article class="summary-card"><span>Verified</span><strong id="reportVerified">—</strong><small>Successfully recorded</small></article>
-          <article class="summary-card"><span>Duplicates</span><strong id="reportDuplicates">—</strong><small>Flagged transactions</small></article>
-          <article class="summary-card"><span>Verified amount</span><strong id="reportAmount">—</strong><small>Duplicates excluded</small></article>
+          <article class="summary-card"><span>Verified amount</span><strong id="reportAmount">—</strong></article>
         </div>
-        <section class="chart-card report-trend" aria-label="Daily transaction counts"><div class="trend-heading"><div><h2>Transactions by day</h2><p id="trendPeriod">Today</p></div><button type="button" id="refreshTrend" class="earnings-button">Refresh chart</button></div><div class="trend-legend"><span><i></i>Verified</span><span><i class="duplicate"></i>Duplicate</span><span>Numbers show transaction counts</span></div><p id="trendStatus" role="status" aria-live="polite">Loading your transactions...</p><div id="trendDays"></div><p class="trend-footnote">Each row is one recorded date in Philippine time (PHT). Longer bars mean more transactions, not higher amounts.</p></section>
+        <section class="chart-card report-trend" aria-label="Daily transaction counts"><div class="trend-heading"><div><h2>Transactions by day</h2><p id="trendPeriod">Today</p></div><button type="button" id="refreshTrend" class="earnings-button">Refresh chart</button></div><div class="trend-legend"><span><i></i>Verified</span><span>Numbers show transaction counts</span></div><p id="trendStatus" role="status" aria-live="polite">Loading your transactions...</p><div id="trendDays"></div><p class="trend-footnote">Each row is one recorded date in Philippine time (PHT). Longer bars mean more transactions, not higher amounts.</p></section>
         <section class="report-list-card">
           <div class="trend-heading"><div><h2>Transactions</h2><p id="reportListCaption">Selected period</p></div><button class="earnings-button" id="downloadStaffReport" type="button" disabled>Download CSV</button></div>
           <div class="report-table-scroll"><table class="staff-report-table"><thead><tr><th scope="col">Reference</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Details</th></tr></thead><tbody id="staffReportRows"></tbody></table></div>

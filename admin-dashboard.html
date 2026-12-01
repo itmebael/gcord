@@ -550,7 +550,6 @@
 .outcome-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 16px 0; }
 .outcome-track { grid-column: 1 / -1; height: 18px; border-radius: 9px; background: #e8eef5; overflow: hidden; }
 .outcome-track span { display: block; height: 100%; background: #20976b; }
-.outcome-track .duplicate-fill { background: #c34f69; }
 @media (max-width: 900px) { .panels.dashboard-charts { grid-template-columns: minmax(0, 1fr); } }
 </style>
   <link rel="stylesheet" href="responsive.css" />
@@ -569,7 +568,6 @@
   .admin-overview .outcome-row { margin: 22px 0 0; font-size: 14px; }
   .admin-overview .outcome-track { height: 12px; background: #eef0f6; }
   .admin-overview .outcome-track span { border-radius: inherit; background: linear-gradient(90deg, #15795c, #32ae81); }
-  .admin-overview .outcome-track .duplicate-fill { background: linear-gradient(90deg, #a63861, #db6489); }
   .admin-overview .daily-counts { gap: 3px; color: #214979; }
   @media (max-width: 760px) {
     .admin-overview .dashboard-charts { grid-template-columns: minmax(0, 1fr); }
@@ -621,7 +619,7 @@
               <span class="stat-label">Total Transactions</span>
             </div>
             <strong class="stat-value" id="dashTotalTx">0</strong>
-            <small class="stat-note">Verified transactions and blocked duplicates</small>
+            <small class="stat-note">Recorded transactions</small>
             <div class="stat-bar tx" aria-hidden="true"><span id="dashTxBar" style="width:0%"></span></div>
           </article>
           <article class="stat-card stat-rate">
@@ -682,10 +680,6 @@
               <span>Verified</span><strong id="outcomeVerified"></strong>
               <div class="outcome-track" aria-hidden="true"><span id="outcomeVerifiedBar"></span></div>
             </div>
-            <div class="outcome-row">
-              <span>Duplicates blocked</span><strong id="outcomeDuplicate"></strong>
-              <div class="outcome-track" aria-hidden="true"><span class="duplicate-fill" id="outcomeDuplicateBar"></span></div>
-            </div>
           </article>
           <article class="panel" aria-labelledby="trendTitle">
             <div class="panel-heading"><h2 class="panel-title" id="trendTitle">Daily transactions</h2><span class="panel-caption">Last 7 days</span></div>
@@ -720,12 +714,9 @@
   }
 
   function renderCharts(data) {
-    ['Verified', 'Duplicate'].forEach(function (outcome) {
-      var count = outcome === 'Verified' ? data.verifiedTransactions : data.duplicateBlocked;
-      document.getElementById('outcome' + outcome).textContent = count.toLocaleString();
-      document.getElementById('outcome' + outcome + 'Bar').style.width =
-        (data.totalTransactions ? count / data.totalTransactions * 100 : 0) + '%';
-    });
+    var verified = data.verifiedTransactions;
+    document.getElementById('outcomeVerified').textContent = verified.toLocaleString();
+    document.getElementById('outcomeVerifiedBar').style.width = (data.totalTransactions ? verified / data.totalTransactions * 100 : 0) + '%';
 
     renderDailyTransactionGraph(
       document.getElementById('dailyTransactionGraph'),

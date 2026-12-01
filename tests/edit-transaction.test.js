@@ -72,7 +72,7 @@ const vm = require('node:vm');
   assert.equal(elements.editRef.readOnly, true);
   assert.equal(elements.editDate.readOnly, true);
   assert.equal(elements.editAmount.disabled, true);
-  assert.equal(elements.editStatus.disabled, true);
+  assert(!html.includes('id="editStatus"'));
   for (const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
   console.log('Transaction edit: raw values, saving, errors, staff restrictions, and script syntax passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

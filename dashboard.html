@@ -212,7 +212,7 @@
   }
   .transaction-stats {
     display: grid;
-    grid-template-columns: repeat(5, minmax(125px, 1fr));
+    grid-template-columns: repeat(4, minmax(125px, 1fr));
     gap: 14px;
     margin-bottom: 18px;
   }
@@ -306,10 +306,6 @@
   }
   .transaction-row:not(.head) { min-width: 1050px; }
   .transaction-row.head { min-width: 1050px; }
-  .transaction-table[data-category="duplicate"] .transaction-row {
-    grid-template-columns: minmax(128px, 1.1fr) minmax(120px, 1fr) minmax(92px, .9fr) minmax(92px, .8fr) minmax(90px, .8fr) minmax(100px, .8fr) minmax(78px, .7fr) minmax(150px, .85fr);
-  }
-  .transaction-table[data-category="duplicate"] .status-cell { display: none; }
   .ref-code {
     font-size: 13px;
     line-height: 1.05;
@@ -343,10 +339,6 @@
   .status-pill.verified {
     color: #1e9b72;
     background: #E4F8EF;
-  }
-  .status-pill.duplicate {
-    color: #ea4f54;
-    background: #FDEAEA;
   }
   .view-details {
     border: 0;
@@ -571,7 +563,6 @@
     position: relative;
   }
   .detail-card.success { background: var(--cyan-soft); }
-  .detail-card.duplicate { background: var(--rose-soft); }
   .transaction-detail-backdrop {
     position: fixed;
     inset: 0;
@@ -805,11 +796,11 @@
   }
   @media (max-width: 840px) {
     .transaction-table { overflow-x: hidden; }
-    .transaction-row, .transaction-table[data-category="duplicate"] .transaction-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .transaction-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
     .transaction-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
   }
   @media (max-width: 520px) {
-    .transaction-row, .transaction-table[data-category="duplicate"] .transaction-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .transaction-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .transaction-row.head { display:none; }
   }
 </style>
@@ -893,7 +884,6 @@
       <div class="transaction-shell">
         <div class="transaction-stats">
           <button type="button" class="transaction-stat" data-transaction-category="verified" aria-pressed="false"><span>VERIFIED</span><strong id="statVerified">0</strong></button>
-          <button type="button" class="transaction-stat" data-transaction-category="duplicate" aria-pressed="false"><span>DUPLICATE BLOCKED</span><strong id="statDuplicate">0</strong></button>
           <button type="button" class="transaction-stat deleted" data-transaction-category="deleted" aria-pressed="false"><span>ARCHIVED TRANSACTIONS</span><strong id="statDeleted">0</strong></button>
           <button type="button" class="transaction-stat active" data-transaction-category="all" aria-pressed="true"><span>TOTAL TRANSACTIONS</span><strong id="statTotal">0</strong></button>
           <div class="transaction-stat"><span>TOTAL CASH-OUT</span><strong id="statCashOut">₱0.00</strong></div>
@@ -913,10 +903,6 @@
           <label class="transaction-field">
             Transaction date
             <input type="date" id="transactionDateFilter">
-          </label>
-          <label class="transaction-field">
-            Transaction month
-            <input type="month" id="transactionMonthFilter">
           </label>
           <button type="button" class="transaction-reset" id="transactionFilterReset">Reset filters</button>
         </div>
@@ -992,9 +978,10 @@
   let transactionPage = 1;
   let transactionFilterKey = '';
   const transactionPager = document.getElementById('transactionPager');
-  ['transactionDateFilter', 'transactionMonthFilter'].forEach(id => document.getElementById(id).addEventListener('change', applyTransactionFilters));
+  const transactionDateFilter = document.getElementById('transactionDateFilter');
+  transactionDateFilter.addEventListener('change', applyTransactionFilters);
   document.getElementById('transactionFilterReset').addEventListener('click', () => {
-    ['transactionDateFilter', 'transactionMonthFilter'].forEach(id => document.getElementById(id).value = '');
+    transactionDateFilter.value = '';
     if (transactionSearch) transactionSearch.value = '';
     if (transactionUserFilter) transactionUserFilter.value = 'all';
     applyTransactionFilters();
@@ -1004,9 +991,8 @@
   function applyTransactionFilters() {
     const query = transactionSearch ? transactionSearch.value.trim().toLowerCase() : '';
     const userId = isAdminUser && transactionUserFilter ? transactionUserFilter.value : 'all';
-    const date = document.getElementById('transactionDateFilter').value;
-    const month = document.getElementById('transactionMonthFilter').value;
-    const key = JSON.stringify([query, userId, transactionCategory, date, month]);
+    const date = transactionDateFilter.value;
+    const key = JSON.stringify([query, userId, transactionCategory, date]);
     if (key !== transactionFilterKey) transactionPage = 1;
     transactionFilterKey = key;
     let shown = 0;
@@ -1016,10 +1002,10 @@
       const matchesSearch = !query || (row.dataset.search || '').includes(query);
       const matchesUser = userId === 'all' || row.dataset.userId === String(userId);
       const matchesCategory = transactionCategory === 'deleted'
-        ? row.dataset.deleted === 'true'
-        : row.dataset.deleted !== 'true' && (transactionCategory === 'all' || row.dataset.status === transactionCategory);
+        ? row.dataset.manuallyArchived === 'true'
+        : row.dataset.manuallyArchived !== 'true' && (transactionCategory === 'all' || row.dataset.status === transactionCategory);
       row.hidden = true;
-      const matchesDate = (!date || row.dataset.txnDate === date) && (!month || (row.dataset.txnDate || '').slice(0,7) === month);
+      const matchesDate = !date || row.dataset.txnDate === date;
       if (matchesSearch && matchesUser && matchesCategory && matchesDate) matchingRows.push(row);
     });
     shown = matchingRows.length;
@@ -1034,7 +1020,7 @@
     if (countLabel) countLabel.textContent = shown + (shown === 1 ? ' transaction' : ' transactions');
     const title = document.getElementById('transactionTableTitle');
     transactionTable.dataset.category = transactionCategory;
-    if (title) title.textContent = ({ all: 'All Transactions', verified: 'Verified Transactions', duplicate: 'Duplicate Transactions', deleted: 'Archived Transactions' })[transactionCategory];
+    if (title) title.textContent = ({ all: 'All Transactions', verified: 'Verified Transactions', deleted: 'Archived Transactions' })[transactionCategory];
     document.querySelectorAll('[data-transaction-category]').forEach((card) => {
       const active = card.dataset.transactionCategory === transactionCategory;
       card.classList.toggle('active', active);
@@ -1043,7 +1029,7 @@
     if (!shown) {
       const empty = document.createElement('div');
       empty.className = 'transaction-row transaction-empty';
-      empty.textContent = query || date || month || (isAdminUser && userId !== 'all')
+      empty.textContent = query || date || (isAdminUser && userId !== 'all')
         ? 'No transactions match your search and filters.'
         : transactionCategory === 'deleted' ? 'No archived transactions.' : 'No transactions in this category.';
       transactionTable.appendChild(empty);
@@ -1099,27 +1085,27 @@
     try {
       await loadTransactionUsers();
       allTransactionRows = await GcordTransactions.getAll({ includeDeleted: true });
-      const activeRows = allTransactionRows.filter((tx) => !tx.isDeleted);
-      updateStats(activeRows);
+      updateStats(allTransactionRows);
 
       transactionTable.replaceChildren(transactionTableHead);
 
-      const transactionOrder = (tx) => tx.isDeleted ? 2 : Number(tx.status === 'duplicate');
+      const transactionOrder = (tx) => Number(tx.isDeleted);
       const orderedRows = [...allTransactionRows].sort((a, b) => transactionOrder(a) - transactionOrder(b));
       orderedRows.forEach((tx) => {
-        const status = tx.status === 'duplicate' ? 'duplicate' : 'verified';
-        const statusLabel = status === 'duplicate' ? 'Duplicate' : 'Verified';
+        const status = tx.status;
+        const statusLabel = 'Verified';
         const search = [
           tx.ref, tx.recipient, tx.claimant, tx.number, tx.amount, status, tx.date, tx.time, tx.deletionReason, tx.deletedAt,
           transactionUsersById[String(tx.createdBy)] || ('User #' + (tx.createdBy || ''))
         ].join(' ').toLowerCase();
 
         const row = document.createElement('article');
-        row.className = 'transaction-row' + (tx.isDeleted ? ' deleted-row' : '');
+        row.className = 'transaction-row' + (tx.isManuallyArchived ? ' deleted-row' : '');
         row.dataset.search = search;
         row.dataset.userId = String(tx.createdBy || '');
         row.dataset.transactionId = String(tx.id);
         row.dataset.deleted = String(!!tx.isDeleted);
+        row.dataset.manuallyArchived = String(tx.isManuallyArchived);
         row.dataset.txnDate = tx.txnDate || "";
         row.dataset.dateClaimed = tx.recordedDate || 'Not recorded';
         row.dataset.receiptVerification = tx.receiptVerification;
@@ -1156,10 +1142,12 @@
         detailsCell.innerHTML = '<button class="view-details" type="button" aria-label="View transaction details"><svg width="22" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg>View</button>';
         const actionsCell = document.createElement('div'); actionsCell.className = 'actions-cell';
         const canManage = isAdminUser || String(tx.createdBy) === String(currentUser.id);
-        if (canManage && !tx.isDeleted) {
-          actionsCell.innerHTML = '<div class="transaction-ops"><button class="transaction-op edit-transaction" type="button" aria-label="Edit transaction" title="Edit transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="transaction-op delete delete-transaction" type="button" aria-label="Archive transaction" title="Archive transaction"><svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>Archive</button></div>';
+        if (canManage && !tx.isManuallyArchived) {
+          const editButton = tx.isDeleted ? '' : '<button class="transaction-op edit-transaction" type="button" aria-label="Edit transaction" title="Edit transaction"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button>';
+          actionsCell.innerHTML = '<div class="transaction-ops">' + editButton +
+            '<button class="transaction-op delete delete-transaction" type="button" aria-label="Archive transaction" title="Archive transaction"><svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>Archive</button></div>';
         } else {
-          actionsCell.textContent = tx.isDeleted ? 'Archived' : '—';
+          actionsCell.textContent = tx.isManuallyArchived ? 'Archived' : '—';
         }
         row.append(refCell, claimantCell, dateCell, timeCell, amountCell, statusCell, claimedCell, detailsCell, actionsCell);
         if (tx.editCount >= 1) {const edit = row.querySelector('.edit-transaction');if (edit) {edit.disabled = true;edit.title = 'Already edited; further editing is disabled.';}}
@@ -1181,14 +1169,14 @@
   }
 
   function updateStats(list) {
+    const archived = list.filter((tx) => tx.isManuallyArchived);
+    list = list.filter((tx) => !tx.isManuallyArchived);
     const verified = list.filter((tx) => tx.status === 'verified');
-    const duplicate = list.filter((tx) => tx.status === 'duplicate');
     const cashOut = verified.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
     const cashOutLabel = GcordTransactions.formatAmount(cashOut);
     document.getElementById('statTotal').textContent = String(list.length);
     document.getElementById('statVerified').textContent = String(verified.length);
-    document.getElementById('statDuplicate').textContent = String(duplicate.length);
-    document.getElementById('statDeleted').textContent = String(allTransactionRows.filter((tx) => tx.isDeleted).length);
+    document.getElementById('statDeleted').textContent = String(archived.length);
     document.getElementById('statCashOut').textContent = cashOutLabel;
     const overviewTotal = document.getElementById('overviewTotal');
     const overviewVerified = document.getElementById('overviewVerified');
@@ -1199,12 +1187,9 @@
 
     const total = list.length || 0;
     const vPct = total ? Math.round((verified.length / total) * 100) : 0;
-    const dPct = total ? Math.round((duplicate.length / total) * 100) : 0;
     const usageV = document.getElementById('usageVerifiedLabel');
-    const usageD = document.getElementById('usageDupLabel');
     const donut = document.getElementById('usageDonut');
     if (usageV) usageV.textContent = vPct + '%(' + verified.length + ')';
-    if (usageD) usageD.textContent = dPct + '%(' + duplicate.length + ')';
     if (donut) {
       donut.style.background = total
         ? ('conic-gradient(#0052CC 0 ' + vPct + '%, #93C5FD ' + vPct + '% 100%)')
@@ -1286,13 +1271,13 @@
         const fields = { editSender: transaction.sender, editSenderNumber: transaction.senderNumber, editRef: transaction.ref, editRecipient: transaction.recipient,
           editClaimantName: transaction.claimant, editNumber: transaction.number,
           editAmount: transaction.amount, editDate: transaction.txnDate,
-          editTime: transaction.txnTime, editStatus: transaction.status,
+          editTime: transaction.txnTime,
           editSource: transaction.source, editNotes: transaction.notes };
         Object.entries(fields).forEach(([id, value]) => { document.getElementById(id).value = value ?? ''; });
         document.getElementById('editSender').required = transaction.source === 'manual';
         document.getElementById('editSource').disabled = true;
         ['editRef', 'editDate'].forEach(id => { document.getElementById(id).readOnly = true; });
-        ['editAmount', 'editStatus'].forEach(id => { document.getElementById(id).disabled = !isAdminUser; });
+        ['editAmount'].forEach(id => { document.getElementById(id).disabled = !isAdminUser; });
         document.getElementById('editTransactionHelp').textContent = isAdminUser
           ? 'You can edit this transaction once. Reference, transaction date and month are locked.'
           : 'You can edit this transaction once. Reference, transaction date, month, amount and status are locked.';
@@ -1314,17 +1299,15 @@
       const details = { sender: value('editSender'), sender_number: value('editSenderNumber'), ref: transaction.ref, recipient: value('editRecipient'),
         claimant: value('editClaimantName'), number: value('editNumber'),
         amount: value('editAmount'), date: value('editDate'), time: value('editTime'),
-        status: value('editStatus'), source: value('editSource'), notes: value('editNotes') };
+        status: transaction.status, source: value('editSource'), notes: value('editNotes') };
       const errorMessage = document.getElementById('editTransactionError');
       errorMessage.hidden = true;
       const submit = event.currentTarget.querySelector('[type="submit"]'); submit.disabled = true;
       try {
-        const saved = await GcordAPI.updateTransaction(selectedTransactionRow.dataset.transactionId, details);
+        await GcordAPI.updateTransaction(selectedTransactionRow.dataset.transactionId, details);
         document.getElementById('editClaimantDialog').close();
         await renderTransactions();
-        showTransactionNotice(saved?.status === 'duplicate' && details.status === 'verified'
-          ? 'Transaction updated. This reference is already verified, so its status remains Duplicate.'
-          : 'Transaction updated successfully.', 'success');
+        showTransactionNotice('Transaction updated successfully.', 'success');
       } catch (error) {
         errorMessage.textContent = error.message || 'Could not update the transaction.';
         errorMessage.hidden = false;
@@ -1457,7 +1440,6 @@
       <label>Amount (PHP)<input id="editAmount" name="amount" type="number" min="0.01" max="9999999999.99" step="0.01" required></label>
       <label>Transaction date<input id="editDate" name="date" type="date" required></label>
       <label>Transaction time<input id="editTime" name="time" type="time" step="1"></label>
-      <label>Status<select id="editStatus" name="status" required><option value="verified">Verified</option><option value="duplicate">Duplicate</option></select></label>
       <label>Source<select id="editSource" name="source" required><option value="scan">Scan</option><option value="manual">Manual</option><option value="upload">Upload</option><option value="seed">Seed</option></select></label>
       <label class="full-width">Notes<textarea id="editNotes" name="notes" maxlength="500"></textarea></label>
     </div>

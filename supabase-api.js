@@ -259,6 +259,11 @@
     return '#' + digits.slice(0, 5) + '<br>' + digits.slice(5, 10) + (digits.length > 10 ? '<br>' + digits.slice(10) : '');
   }
 
+  function isManuallyArchived(row) {
+    return row.is_deleted === true && !(row.deleted_by_user_id == null &&
+      row.deleted_by_name === 'Scheduled maintenance' && row.deletion_reason === 'Automatic monthly archive');
+  }
+
   function mapTransaction(row) {
     return {
       id: String(row.id),
@@ -281,6 +286,7 @@
       editCount: Number(row.edit_count) || 0,
       dateClaimed: row.claimed_at ? formatRecordedDate(row.claimed_at) : null,
       isDeleted: row.is_deleted === true,
+      isManuallyArchived: isManuallyArchived(row),
       deletedAt: row.deleted_at || null,
       deletedBy: row.deleted_by_user_id == null ? null : String(row.deleted_by_user_id),
       deletedByName: row.deleted_by_name || null,
@@ -575,11 +581,8 @@
         if (options.fromDate) q = q.gte('txn_date', options.fromDate);
         if (options.toDate) q = q.lte('txn_date', options.toDate);
       }
-      if (options.status === 'verified' || options.status === 'duplicate') {
-        q = q.eq('status', options.status);
-      }
+      q = q.eq('status', 'verified');
       if (options.deletedOnly) q = q.eq('is_deleted', true);
-      else if (!options.includeDeleted) q = q.eq('is_deleted', false);
       return q;
     }
 
@@ -599,6 +602,9 @@
       if (!res.data || !res.data.length) break;
       rows = rows.concat(res.data);
       offset += res.data.length;
+    }
+    if (!options.includeDeleted && !options.deletedOnly) {
+      rows = rows.filter(function (row) { return !isManuallyArchived(row); });
     }
     return rows.map(mapTransaction);
   }
@@ -667,18 +673,14 @@
       throw new Error('Your session is no longer valid. Please sign in again. Signing in on another device may have ended this session.');
     }
 
-    var type = options.type || 'all'; // all | transactions | duplicates | usage
-    var status = type === 'transactions' ? 'verified'
-      : (type === 'duplicates' ? 'duplicate' : null);
+    var type = options.type || 'all';
 
     var list = await listTransactions({
       all: true,
       userId: options.userId || null,
       fromDate: options.fromDate || null,
       toDate: options.toDate || null,
-      useRecordedDate: options.useRecordedDate === true,
-      status: status,
-      includeDeleted: options.includeArchived === true
+      useRecordedDate: options.useRecordedDate === true
     });
 
     var users = [];
@@ -695,7 +697,6 @@
     });
 
     var verified = list.filter(function (tx) { return tx.status === 'verified'; });
-    var duplicate = list.filter(function (tx) { return tx.status === 'duplicate'; });
     var cashOut = verified.reduce(function (sum, tx) { return sum + (Number(tx.amount) || 0); }, 0);
 
     var usage = [];
@@ -709,16 +710,12 @@
             staffName: tx.staffName,
             total: 0,
             verified: 0,
-            duplicate: 0,
             cashOut: 0
           };
         }
         bucket[key].total += 1;
-        if (tx.status === 'duplicate') bucket[key].duplicate += 1;
-        else {
-          bucket[key].verified += 1;
-          bucket[key].cashOut += Number(tx.amount) || 0;
-        }
+        bucket[key].verified += 1;
+        bucket[key].cashOut += Number(tx.amount) || 0;
       });
       usage = Object.keys(bucket).map(function (k) { return bucket[k]; })
         .sort(function (a, b) { return b.total - a.total || b.cashOut - a.cashOut; });
@@ -730,7 +727,6 @@
       toDate: options.toDate || null,
       total: list.length,
       verified: verified.length,
-      duplicate: duplicate.length,
       cashOut: cashOut,
       cashOutLabel: formatAmount(cashOut),
       transactions: list,
@@ -741,12 +737,10 @@
   async function getTransactionStats(options) {
     var list = await listTransactions(options);
     var verified = list.filter(function (tx) { return tx.status === 'verified'; });
-    var duplicate = list.filter(function (tx) { return tx.status === 'duplicate'; });
     var cashOut = verified.reduce(function (sum, tx) { return sum + (Number(tx.amount) || 0); }, 0);
     return {
       total: list.length,
       verified: verified.length,
-      duplicate: duplicate.length,
       cashOut: cashOut,
       cashOutLabel: formatAmount(cashOut),
       list: list
@@ -806,27 +800,6 @@
     return fallback;
   }
 
-  async function recordDuplicateScan(ref) {
-    var sb = requireClient();
-    var user = await requireActiveSession();
-    var key = normalizeRef(ref);
-    var result = await sb.rpc('app_record_duplicate_scan', { p_ref: key });
-    if (result.error) {
-      if (result.error.code === 'PGRST202' || result.error.code === '42883') {
-        throw new Error('Apply database/record_duplicate_scan.sql in Supabase, then reload this page.');
-      }
-      throw result.error;
-    }
-    if (!result.data) throw new Error('The database did not confirm the duplicate record.');
-    var savedId = String(result.data);
-    var alreadyRecorded = savedId.charAt(0) === '-';
-    return {
-      transactionId: alreadyRecorded ? savedId.slice(1) : savedId,
-      isDuplicate: true,
-      alreadyRecorded: alreadyRecorded
-    };
-  }
-
   async function addTransaction(payload) {
     var sb = requireClient();
     var user = await requireActiveSession();
@@ -836,7 +809,7 @@
     if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?$/.test(rawAmount) || Number(rawAmount.replace(/,/g,'')) <= 0) throw new Error('Enter a positive amount with at most two decimal places.');
     var amount = Number(rawAmount.replace(/,/g,''));
     var existing = await findTransactionByRef(ref);
-    var status = existing ? 'duplicate' : 'verified';
+    if (existing) return { isDuplicate: true };
 
     var ownerId = user && user.id ? user.id : null;
     // Staff always own their own rows; only admin may attribute on behalf of another user
@@ -882,15 +855,14 @@
       amount: amount,
       txn_date: txnDate,
       txn_time: txnTime,
-      status: status,
       source: payload.source || 'scan',
       created_by_user_id: ownerId,
-      claimant_name: String(payload.claimant_name || '').trim() || null,
-      matched_transaction_id: existing ? existing.id : null
+      claimant_name: String(payload.claimant_name || '').trim() || null
     };
 
     var res = await sb.rpc('app_create_transaction', {p_details:insert});
     if (res.error) {
+      if (res.error.code === 'GC001') return { isDuplicate: true };
       if (res.error.code === '42501') {
         // A session can be ended on another device while the scan is being saved.
         await requireActiveSession();
@@ -960,110 +932,6 @@
       .slice(0, limit || 5);
   }
 
-  async function listDuplicateEvents() {
-    var sb = requireClient();
-    var user = getSession();
-    if (!user) return [];
-
-    var res = await sb
-      .from('duplicate_events')
-      .select('id,ref_no,amount,detected_at,resolved_status,original_transaction_id,duplicate_transaction_id')
-      .order('detected_at', { ascending: false });
-
-    if (res.error) {
-      // Fallback: build from this user's duplicate transactions
-      var txns = await listTransactions();
-      return txns
-        .filter(function (t) { return t.status === 'duplicate'; })
-        .map(function (t) {
-          return {
-            id: t.id,
-            ref: t.ref,
-            refLabel: 'REF' + normalizeRef(t.ref),
-            amount: t.amount,
-            amountLabel: t.amountLabel,
-            detectedAt: fmtDetected(t.createdAt),
-            statusLabel: 'Blocked',
-            origRef: 'REF' + normalizeRef(t.ref),
-            origAmount: t.amountLabel,
-            origStatus: 'Verified',
-            origClaimant: 'Not available',
-            origDate: 'Not available',
-            createdBy: t.createdBy ? String(t.createdBy) : null,
-            matchRef: 'REF' + normalizeRef(t.ref),
-            matchAmount: t.amountLabel,
-            matchStatus: 'Duplicate',
-            matchClaimant: t.claimant || 'Not available',
-            matchDate: t.date + (t.time && t.time !== '—' ? ' • ' + t.time : '')
-          };
-        });
-    }
-
-    var rows = res.data || [];
-    var ids = [];
-    rows.forEach(function (r) {
-      if (r.original_transaction_id) ids.push(r.original_transaction_id);
-      if (r.duplicate_transaction_id) ids.push(r.duplicate_transaction_id);
-    });
-
-    var txnMap = {};
-    if (ids.length) {
-      var uniq = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
-      var txnRes = await sb
-        .from('transactions')
-        .select('id,ref_no,recipient_name,claimant_name,amount,txn_date,txn_time,status,created_by_user_id')
-        .in('id', uniq);
-      if (!txnRes.error) {
-        (txnRes.data || []).forEach(function (t) { txnMap[t.id] = t; });
-      }
-    }
-
-    function fmtDetected(timestamp) {
-      if (!timestamp || isNaN(parseDatabaseTimestamp(timestamp).getTime())) return '—';
-      return formatRecordedDate(timestamp) + ' • ' + formatRecordedTime(timestamp) + ' PHT';
-    }
-
-    function fmtWhen(isoOrDate, timeStr) {
-      if (isoOrDate && /[T ]\d{2}:/.test(String(isoOrDate))) return fmtDetected(isoOrDate);
-      var datePart = formatDate(isoOrDate);
-      var timePart = formatTime(timeStr);
-      if (datePart === '—' && timePart === '—') return '—';
-      if (timePart === '—') return datePart;
-      return datePart + ' • ' + timePart;
-    }
-
-    return rows.map(function (r) {
-      var orig = txnMap[r.original_transaction_id];
-      var dup = txnMap[r.duplicate_transaction_id];
-      var refDigits = normalizeRef(r.ref_no);
-      var amountLabel = formatAmount(r.amount);
-      var when = fmtDetected(r.detected_at);
-      var statusLabel = r.resolved_status === 'blocked' ? 'Blocked'
-        : (r.resolved_status === 'reviewed' ? 'Reviewed' : 'Ignored');
-
-      return {
-        id: r.id,
-        ref: refDigits,
-        refLabel: 'REF' + refDigits,
-        amount: Number(r.amount) || 0,
-        amountLabel: amountLabel,
-        detectedAt: when,
-        statusLabel: statusLabel,
-        origRef: 'REF' + normalizeRef((orig && orig.ref_no) || r.ref_no),
-        origAmount: orig ? formatAmount(orig.amount) : amountLabel,
-        origStatus: orig ? (orig.status === 'duplicate' ? 'Duplicate' : 'Verified') : 'Verified',
-        origClaimant: orig && orig.claimant_name ? orig.claimant_name : 'Not available',
-        origDate: orig ? fmtWhen(orig.txn_date, orig.txn_time) : 'Not available',
-        createdBy: dup && dup.created_by_user_id ? String(dup.created_by_user_id) : null,
-        matchRef: 'REF' + normalizeRef((dup && dup.ref_no) || r.ref_no),
-        matchAmount: dup ? formatAmount(dup.amount) : amountLabel,
-        matchStatus: dup ? (dup.status === 'duplicate' ? 'Duplicate' : 'Verified') : 'Duplicate',
-        matchClaimant: dup && dup.claimant_name ? dup.claimant_name : 'Not available',
-        matchDate: dup ? fmtWhen(dup.txn_date, dup.txn_time) : 'Not available'
-      };
-    });
-  }
-
   async function getDashboardSummary() {
     if (!isAdmin()) throw new Error('Admin access required.');
     var sb = requireClient();
@@ -1101,7 +969,6 @@
       totalAdmins: Number(accountStats.total_admins) || 0,
       totalStaff: Number(accountStats.total_staff) || 0,
       totalTransactions: Number(transactionStats.total_transactions) || 0,
-      duplicateBlocked: Number(transactionStats.duplicate_blocked) || 0,
       verifiedTransactions: Number(transactionStats.verified_count) || 0,
       transactions: trend,
       cashOutLabel: formatAmount(transactionStats.total_cash_out)
@@ -1137,15 +1004,14 @@
     setUserVerification: setUserVerification,
     registerSignup: registerSignup,
     listTransactions: listTransactions,
+    isManuallyArchived: isManuallyArchived,
     updateTransactionClaimant: updateTransactionClaimant,
     updateTransaction: updateTransaction,
     softDeleteTransaction: softDeleteTransaction,
     getTransactionStats: getTransactionStats,
     findTransactionByRef: findTransactionByRef,
     addTransaction: addTransaction,
-    recordDuplicateScan: recordDuplicateScan,
     listSystemLogs: listSystemLogs,
-    listDuplicateEvents: listDuplicateEvents,
     getTopUsers: getTopUsers,
     getDashboardSummary: getDashboardSummary,
     getAdminReport: getAdminReport,

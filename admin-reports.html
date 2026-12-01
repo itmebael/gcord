@@ -188,7 +188,7 @@
 
   .stats {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
     margin-bottom: 18px;
   }
@@ -208,18 +208,6 @@
     color: #64748B;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-  }
-  button.stat-card {
-    width: 100%;
-    font: inherit;
-    color: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  button.stat-card:focus-visible,
-  button.stat-card[aria-pressed="true"] {
-    outline: 3px solid var(--primary, #6200ee);
-    outline-offset: 2px;
   }
   .stat-card strong {
     display: block;
@@ -349,7 +337,7 @@
   }
   .dl-summary {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     margin-bottom: 14px;
   }
@@ -497,7 +485,7 @@
     <div class="page">
       <div class="page-banner">
         <h1>Reports</h1>
-        <p>Filter all transactions, usage, and duplicates — then download Excel.</p>
+        <p>Filter transactions and usage — then download Excel.</p>
       </div>
 
       <section class="filters" aria-label="Report filters">
@@ -515,7 +503,6 @@
                 <option value="all">All</option>
                 <option value="transactions">Transactions</option>
                 <option value="usage">Usage</option>
-                <option value="duplicates">Duplicates</option>
               </select>
             </div>
             <div class="report-filter">
@@ -555,8 +542,6 @@
 
       <section class="stats" aria-label="Summary">
         <article class="stat-card"><span>Total Records</span><strong id="statTotal">0</strong></article>
-        <button type="button" class="stat-card" data-report-type="transactions" aria-pressed="false" aria-label="Filter verified transactions"><span>Verified</span><strong id="statVerified">0</strong></button>
-        <button type="button" class="stat-card" data-report-type="duplicates" aria-pressed="false" aria-label="Filter duplicate transactions"><span>Duplicates</span><strong id="statDuplicate">0</strong></button>
         <article class="stat-card"><span>Total Cash-Out</span><strong id="statCashOut">₱0.00</strong></article>
       </section>
 
@@ -586,7 +571,6 @@
                 <th>User</th>
                 <th>Total</th>
                 <th>Verified</th>
-                <th>Duplicates</th>
                 <th>Cash-Out</th>
               </tr>
             </thead>
@@ -613,7 +597,6 @@
     <div class="dl-summary">
       <div><span>Total</span><strong id="dlTotal">0</strong></div>
       <div><span>Verified</span><strong id="dlVerified">0</strong></div>
-      <div><span>Duplicates</span><strong id="dlDup">0</strong></div>
       <div><span>Cash-Out</span><strong id="dlCash">₱0</strong></div>
     </div>
 
@@ -731,7 +714,6 @@
 
   function titleForType(type) {
     if (type === 'transactions') return 'Verified Transactions';
-    if (type === 'duplicates') return 'Duplicate Transactions';
     if (type === 'usage') return 'Usage Summary';
     return 'All Transactions';
   }
@@ -759,8 +741,6 @@
 
   function renderStats(report) {
     document.getElementById('statTotal').textContent = String(report.total);
-    document.getElementById('statVerified').textContent = String(report.verified);
-    document.getElementById('statDuplicate').textContent = String(report.duplicate);
     document.getElementById('statCashOut').textContent = report.cashOutLabel;
   }
 
@@ -782,9 +762,7 @@
     tableState.hidden = true;
     reportTable.hidden = false;
     reportBody.innerHTML = rows.map(function (tx) {
-      var pill = tx.status === 'duplicate'
-        ? '<span class="pill warn">Duplicate</span>'
-        : '<span class="pill ok">Verified</span>';
+      var pill = '<span class="pill ok">Verified</span>';
       return '<tr>' +
         '<td>' + escapeHtml(tx.ref || '—') + '</td>' +
         '<td>' + escapeHtml(tx.recipient || '—') + '</td>' +
@@ -804,7 +782,7 @@
   function renderUsage(rows, rangeText) {
     document.getElementById('usageRangeLabel').textContent = rangeText;
     if (!rows.length) {
-      usageBody.innerHTML = '<tr><td colspan="5" class="empty">No usage data for this period.</td></tr>';
+      usageBody.innerHTML = '<tr><td colspan="4" class="empty">No usage data for this period.</td></tr>';
       return;
     }
     usageBody.innerHTML = rows.map(function (u) {
@@ -812,7 +790,6 @@
         '<td>' + (u.staffName || '—') + '</td>' +
         '<td>' + u.total + '</td>' +
         '<td>' + u.verified + '</td>' +
-        '<td>' + u.duplicate + '</td>' +
         '<td>' + GcordAPI.formatAmount(u.cashOut) + '</td>' +
       '</tr>';
     }).join('');
@@ -854,7 +831,6 @@
         userId: state.userId,
         fromDate: state.fromDate,
         toDate: state.toDate,
-        includeArchived: true,
         useRecordedDate: false
       });
       if (version !== reportVersion) return;
@@ -881,7 +857,7 @@
       state.report = null;
       txnPanel.hidden = false;
       usagePanel.hidden = true;
-      ['statTotal', 'statVerified', 'statDuplicate', 'statCashOut'].forEach(function (id) {
+      ['statTotal', 'statCashOut'].forEach(function (id) {
         document.getElementById(id).textContent = '\u2014';
       });
       tableState.hidden = false;
@@ -907,13 +883,13 @@
     lines.push(['G-Cash Cash Out — Analytics Report']);
     lines.push(['Period', formatRangeLabel(report.fromDate, report.toDate)]);
     lines.push(['Data Type', state.type]);
-    lines.push(['Total', report.total, 'Verified', report.verified, 'Duplicates', report.duplicate, 'Cash-Out', report.cashOutLabel]);
+    lines.push(['Total', report.total, 'Verified', report.verified, 'Cash-Out', report.cashOutLabel]);
     lines.push([]);
 
     if (state.type === 'usage') {
-      lines.push(['User', 'Total', 'Verified', 'Duplicates', 'Cash-Out']);
+      lines.push(['User', 'Total', 'Verified', 'Cash-Out']);
       (report.usage || []).forEach(function (u) {
-        lines.push([u.staffName, u.total, u.verified, u.duplicate, GcordAPI.formatAmount(u.cashOut)]);
+        lines.push([u.staffName, u.total, u.verified, GcordAPI.formatAmount(u.cashOut)]);
       });
     } else {
       lines.push(['Ref No', 'Recipient (GCash owner)', 'Claimed by', 'Number', 'Amount', 'Status', 'Recorded By', 'Transaction Date', 'Recorded Date', 'Recorded Time', 'Date Claimed']);
@@ -927,9 +903,9 @@
       if (state.type === 'all' && report.usage && report.usage.length) {
         lines.push([]);
         lines.push(['User Activity']);
-        lines.push(['User', 'Total', 'Verified', 'Duplicates', 'Cash-Out']);
+        lines.push(['User', 'Total', 'Verified', 'Cash-Out']);
         report.usage.forEach(function (u) {
-          lines.push([u.staffName, u.total, u.verified, u.duplicate, GcordAPI.formatAmount(u.cashOut)]);
+          lines.push([u.staffName, u.total, u.verified, GcordAPI.formatAmount(u.cashOut)]);
         });
       }
     }
@@ -945,14 +921,14 @@
     if (state.type === 'usage') {
       var usage = report.usage || [];
       previewTitle.textContent = 'Preview — User activity (' + Math.min(usage.length, maxPreview) + ' of ' + usage.length + ' rows)';
-      head.innerHTML = '<tr><th>User</th><th>Total</th><th>Verified</th><th>Duplicates</th><th>Cash-Out</th></tr>';
+      head.innerHTML = '<tr><th>User</th><th>Total</th><th>Verified</th><th>Cash-Out</th></tr>';
       if (!usage.length) {
-        body.innerHTML = '<tr><td colspan="5">No usage rows to export.</td></tr>';
+        body.innerHTML = '<tr><td colspan="4">No usage rows to export.</td></tr>';
         return;
       }
       body.innerHTML = usage.slice(0, maxPreview).map(function (u) {
         return '<tr><td>' + (u.staffName || '—') + '</td><td>' + u.total + '</td><td>' + u.verified +
-          '</td><td>' + u.duplicate + '</td><td>' + GcordAPI.formatAmount(u.cashOut) + '</td></tr>';
+          '</td><td>' + GcordAPI.formatAmount(u.cashOut) + '</td></tr>';
       }).join('');
       return;
     }
@@ -988,7 +964,6 @@
     document.getElementById('dlRows').textContent = String(getExportRowCount(report));
     document.getElementById('dlTotal').textContent = String(report.total);
     document.getElementById('dlVerified').textContent = String(report.verified);
-    document.getElementById('dlDup').textContent = String(report.duplicate);
     document.getElementById('dlCash').textContent = report.cashOutLabel;
     renderDownloadPreview(report);
 
@@ -1021,25 +996,9 @@
     closeDownloadConfirm();
   }
 
-  var statFilters = document.querySelectorAll('[data-report-type]');
-
-  function selectReportType(type) {
-    state.type = type;
-    dataFilter.value = type;
-    statFilters.forEach(function (card) {
-      card.setAttribute('aria-pressed', String(card.getAttribute('data-report-type') === type));
-    });
-    loadReport();
-  }
-
-  statFilters.forEach(function (card) {
-    card.addEventListener('click', function () {
-      selectReportType(card.getAttribute('data-report-type'));
-    });
-  });
-
   dataFilter.addEventListener('change', function () {
-    selectReportType(dataFilter.value);
+    state.type = dataFilter.value;
+    loadReport();
   });
 
   periodFilter.addEventListener('change', function () {
@@ -1069,7 +1028,7 @@
     reportVersion++;state.report=null;document.getElementById('downloadExcel').disabled=true;
     tableState.hidden=false;tableState.className='error';reportTable.hidden=true;txnPanel.hidden=false;usagePanel.hidden=true;
     tableState.textContent=fromInput.value&&toInput.value&&fromInput.value>toInput.value ? 'Report end date cannot be earlier than the start date.' : 'Select Apply Range to generate the report for these dates.';
-    ['statTotal','statVerified','statDuplicate','statCashOut'].forEach(function(id){document.getElementById(id).textContent='?';});
+    ['statTotal','statCashOut'].forEach(function(id){document.getElementById(id).textContent='?';});
   }
   fromInput.addEventListener('change',invalidateCustomRange);toInput.addEventListener('change',invalidateCustomRange);
   var today = toISODate(todayInManila());

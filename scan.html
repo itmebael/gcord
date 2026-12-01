@@ -524,7 +524,7 @@
     <h2 id="resultTitle">Confirm Transaction</h2>
     <p class="sub">Nothing is saved yet. Review the details and press Save to record this transaction. Cancel discards the scan, even if it was read successfully.</p>
     <p id="resultReviewWarning" class="earnings-note" role="status" hidden>Some receipt fields could not be extracted. Check the original receipt and complete or correct the fields before saving.</p>
-    <div class="dup-banner" id="dupBanner">This reference number already exists. Saving will mark it as Duplicate.</div>
+    <div class="dup-banner" id="dupBanner">This reference number already exists. This receipt cannot be saved.</div>
     <form id="resultForm" class="form-grid" novalidate>
       <div class="field">
         <label for="resultClaimer">Claimed by (customer name)</label>
@@ -744,64 +744,19 @@
     '<dl><div><dt>Reference number</dt><dd data-duplicate="ref"></dd></div>' +
     '<div><dt>Claimed by</dt><dd data-duplicate="name"></dd></div>' +
     '<div><dt>Claim time · Philippine time</dt><dd data-duplicate="time"></dd></div></dl>' +
-    '<p data-duplicate="save" role="status" aria-live="polite"></p>' +
-    '<button type="submit" value="transactions" autofocus>Go to My Transactions</button></form>';
+    '<button type="submit" autofocus>Okay</button></form>';
   document.body.appendChild(duplicateDialog);
-  var reviewAfterDuplicate = false;
-  var duplicateRecording = false;
-  duplicateDialog.addEventListener('cancel', function (event) {
-    if (duplicateRecording) event.preventDefault();
-  });
-  async function recordBlockedDuplicate() {
-    if (duplicateRecording || duplicateDialog.dataset.recorded === 'true') return;
-    duplicateRecording = true;
-    var buttons = duplicateDialog.querySelectorAll('button');
-    buttons.forEach(function (button) { button.disabled = true; });
-    var message = duplicateDialog.querySelector('[data-duplicate="save"]');
-    message.textContent = 'Recording blocked duplicate...';
-    try {
-      var record = await GcordAPI.recordDuplicateScan(duplicateDialog.dataset.ref);
-      duplicateDialog.dataset.recorded = 'true';
-      message.textContent = record.alreadyRecorded
-        ? 'Repeat duplicate declined. The existing record remains; no second record was created.'
-        : 'Blocked duplicate recorded. You can view it in My Transactions.';
-    } catch (error) {
-      message.textContent = 'Could not record duplicate. ' + (error.message || 'Please try again.');
-    } finally {
-      duplicateRecording = false;
-      buttons.forEach(function (button) { button.disabled = false; });
-    }
-  }
-  duplicateDialog.addEventListener('close', function () {
-    if (duplicateDialog.returnValue === 'transactions') {
-      window.location.href = 'dashboard.html#transactions';
-      return;
-    }
-    if (!reviewAfterDuplicate) return;
-    reviewAfterDuplicate = false;
-    resultBackdrop.classList.add('active');
-    resultBackdrop.setAttribute('aria-hidden', 'false');
-  });
-  function showDuplicatePopup(original, ref, alreadyRecorded) {
+  function showDuplicatePopup(original, ref) {
     clearTimeout(showToast._t);
     toast.className = 'toast';
-    duplicateDialog.querySelector('[data-duplicate="save"]').textContent = '';
-    duplicateDialog.dataset.ref = GcordTransactions.normalizeRef(ref);
-    duplicateDialog.dataset.recorded = alreadyRecorded ? 'true' : 'false';
     var time = original && original.claimed_at ? new Date(original.claimed_at) : null;
     duplicateDialog.querySelector('[data-duplicate="ref"]').textContent = GcordTransactions.normalizeRef(ref);
     duplicateDialog.querySelector('[data-duplicate="name"]').textContent = original && (original.claimed_by_name || original.claimant_name) || 'Claimant not recorded';
     duplicateDialog.querySelector('[data-duplicate="time"]').textContent = time && !isNaN(time.getTime())
       ? time.toLocaleString('en-PH', {timeZone: 'Asia/Manila'}) : 'Not recorded';
     if (!duplicateDialog.open) {
-      duplicateDialog.returnValue = '';
       duplicateDialog.showModal();
     }
-    if (alreadyRecorded) {
-      duplicateDialog.querySelector('[data-duplicate="save"]').textContent = 'Blocked duplicate recorded. You can view it in My Transactions.';
-      return Promise.resolve();
-    }
-    return recordBlockedDuplicate();
   }
 
   function checkClaimBanner(input, banner) {
@@ -815,7 +770,7 @@
         banner.textContent = claimMessage(exists);
         if (banner.dataset.popupRef !== ref) {
           banner.dataset.popupRef = ref;
-          return showDuplicatePopup(exists, ref).then(function () { return exists; });
+          showDuplicatePopup(exists, ref);
         }
       } else {
         delete banner.dataset.popupRef;
@@ -938,7 +893,7 @@
       var duplicateBanner = source === 'manual' ? document.getElementById('manualDupBanner') : dupBanner;
       duplicateBanner.classList.add('show');
       duplicateBanner.textContent = claimMessage(original);
-      await showDuplicatePopup(original, data.ref, false);
+      showDuplicatePopup(original, data.ref);
       return { isDuplicate: true, alreadyBlocked: true };
     }
     var result = await GcordTransactions.addTransaction({
@@ -957,17 +912,16 @@
     });
 
     if (result.isDuplicate) {
-      showToast('Duplicate reference saved and flagged.', 'warn');
       var banner = source === 'manual' ? document.getElementById('manualDupBanner') : dupBanner;
       banner.classList.add('show');
       banner.textContent = 'Duplicate blocked. Loading original claim details...';
       try {
         var original = await GcordTransactions.findByRef(data.ref);
         banner.textContent = original ? claimMessage(original) : 'Duplicate blocked. Original claim details are unavailable.';
-        showDuplicatePopup(original, data.ref, true);
+        showDuplicatePopup(original, data.ref);
       } catch (error) {
         banner.textContent = 'Duplicate blocked. Could not load original claim details.';
-        showDuplicatePopup(null, data.ref, true);
+        showDuplicatePopup(null, data.ref);
       }
       return result;
     } else {
@@ -1178,7 +1132,6 @@
   function cancelResult() {
     if (savePayload.pending) return;
     closeResult();
-    reviewAfterDuplicate = false;
     if (duplicateDialog.open) duplicateDialog.close();
     document.getElementById('resultForm').reset();
     delete dupBanner.dataset.popupRef;

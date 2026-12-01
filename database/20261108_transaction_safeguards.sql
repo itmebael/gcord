@@ -29,7 +29,8 @@ BEGIN
  changed:=ROW(NEW.recipient_name,NEW.recipient_number,NEW.claimant_name,NEW.amount,NEW.txn_time,NEW.status,NEW.source,NEW.notes,NEW.sender_name,NEW.sender_number,NEW.claimed_at,NEW.claimed_by_name)
   IS DISTINCT FROM ROW(OLD.recipient_name,OLD.recipient_number,OLD.claimant_name,OLD.amount,OLD.txn_time,OLD.status,OLD.source,OLD.notes,OLD.sender_name,OLD.sender_number,OLD.claimed_at,OLD.claimed_by_name);
  IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN RAISE EXCEPTION 'Transaction attribution cannot be changed.'; END IF;
- IF changed OR NEW.is_deleted IS DISTINCT FROM OLD.is_deleted THEN
+ IF changed OR ROW(NEW.is_deleted,NEW.deleted_at,NEW.deleted_by_user_id,NEW.deleted_by_name,NEW.deletion_reason)
+    IS DISTINCT FROM ROW(OLD.is_deleted,OLD.deleted_at,OLD.deleted_by_user_id,OLD.deleted_by_name,OLD.deletion_reason) THEN
   IF COALESCE(current_setting('gcord.maintenance',true),'')<>'on' AND (actor IS NULL OR (NOT public.app_is_admin() AND OLD.created_by_user_id IS DISTINCT FROM actor)) THEN
    RAISE EXCEPTION 'You are not authorized to modify this transaction.';
   END IF;
@@ -65,7 +66,8 @@ BEGIN
     WHEN 'upload' THEN 'Transaction saved from an uploaded receipt'
     ELSE 'Transaction created' END;
   END IF;
- ELSIF NEW.is_deleted AND NOT OLD.is_deleted THEN
+ ELSIF NEW.is_deleted AND (NOT OLD.is_deleted OR
+    (OLD.deleted_by_user_id IS NULL AND NEW.deleted_by_user_id IS NOT NULL)) THEN
   IF COALESCE(current_setting('gcord.maintenance',true),'')='on' THEN
    code:='TRANSACTION_AUTOMATICALLY_ARCHIVED'; description:='Transaction archived by scheduled maintenance'; actor:=NULL;
   ELSE code:='TRANSACTION_ARCHIVED'; description:='Transaction archived'; END IF;

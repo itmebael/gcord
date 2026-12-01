@@ -71,12 +71,12 @@
     var section=panel('Staff transactions');section.classList.add('staff-records');host.appendChild(section);
     var status=document.createElement('p');status.setAttribute('role','status');status.textContent='Loading staff records…';section.appendChild(status);
     try{
-      var results=await Promise.all([GcordAPI.getAdminReport({type:'all',includeArchived:true}),GcordAPI.listUsers({role:'staff'})]);
+      var results=await Promise.all([GcordAPI.getAdminReport({type:'all'}),GcordAPI.listUsers({role:'staff'})]);
       var report=results[0],staff=results[1];
-      var summary=document.createElement('table');summary.innerHTML='<thead><tr><th>Staff name</th><th>Total processed</th><th>Verified</th><th>Duplicates</th><th>Cash-out amount</th></tr></thead><tbody></tbody>';
+      var summary=document.createElement('table');summary.innerHTML='<thead><tr><th>Staff name</th><th>Total processed</th><th>Verified</th><th>Cash-out amount</th></tr></thead><tbody></tbody>';
       var staffMetrics = staff.map(function (user) {
         var stats = report.usage.find(function (item) { return String(item.userId) === String(user.id); })
-          || { total: 0, verified: 0, duplicate: 0, cashOut: 0 };
+          || { total: 0, verified: 0, cashOut: 0 };
         return { name: user.full_name || user.username, stats: stats };
       });
       var charts = document.createElement('div');
@@ -102,7 +102,7 @@
       section.appendChild(charts);
       staffMetrics.forEach(function (staff) {
         var stats = staff.stats, row = document.createElement('tr');
-        [staff.name, stats.total, stats.verified, stats.duplicate, GcordAPI.formatAmount(stats.cashOut)]
+        [staff.name, stats.total, stats.verified, GcordAPI.formatAmount(stats.cashOut)]
           .forEach(function (value) { textCell(row, value); });
         summary.tBodies[0].appendChild(row);
       });

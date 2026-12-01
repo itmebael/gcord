@@ -14,10 +14,11 @@ function element() {
 const elements = new Map();
 const fixtures = [
   { id: 1, created_at: '2026-09-16T15:59:59Z', txn_date: '2026-09-17', created_by_user_id: 7, status: 'verified' },
-  { id: 2, created_at: '2026-09-16T16:00:00', txn_date: '2026-01-01', created_by_user_id: 7, status: 'verified' },
+  { id: 2, created_at: '2026-09-16T16:00:00', txn_date: '2026-01-01', created_by_user_id: 7, status: 'verified', is_deleted: true, deleted_by_name: 'Scheduled maintenance', deletion_reason: 'Automatic monthly archive' },
   { id: 3, created_at: '2026-09-17T15:59:59.999Z', txn_date: '2026-01-01', created_by_user_id: 7, status: 'duplicate' },
   { id: 4, created_at: '2026-09-17T16:00:00Z', txn_date: '2026-09-17', created_by_user_id: 7, status: 'verified' },
-  { id: 5, created_at: '2026-09-16T16:00:00Z', txn_date: '2026-09-17', created_by_user_id: 8, status: 'verified' }
+  { id: 5, created_at: '2026-09-16T16:00:00Z', txn_date: '2026-09-17', created_by_user_id: 8, status: 'verified' },
+  { id: 6, created_at: '2026-09-16T16:00:00Z', txn_date: '2026-09-17', created_by_user_id: 7, status: 'verified', is_deleted: true, deleted_by_user_id: 8 }
 ];
 const results = [];
 let hasClaimDate = true;
@@ -57,16 +58,16 @@ for (const file of ['supabase-api.js', 'report-trend.js']) vm.runInContext(fs.re
   await trend.load('Today');
   let report = results.at(-1);
   assert.equal(report.dates.start, '2026-09-17', 'Today follows Manila even while UTC is September 16');
-  assert.deepEqual(Array.from(report.rows, row => row.id), [2, 3], 'Includes entire Manila day, ignores receipt dates and other users');
-  assert.match(elements.get('trendStatus').textContent, /2 transactions.*1 verified.*1 duplicate/);
+  assert.deepEqual(Array.from(report.rows, row => row.id), [2], 'Includes entire Manila day, ignores receipt dates and other users');
+  assert.match(elements.get('trendStatus').textContent, /1 verified transactions/);
   assert.equal(elements.get('trendDays').children.length, 1);
   await trend.load('Last 7 Days');
   assert.equal(results.at(-1).dates.start, '2026-09-11');
-  assert.deepEqual(Array.from(results.at(-1).rows, row => row.id), [1, 2, 3], 'Last 7 Days changes the returned records');
+  assert.deepEqual(Array.from(results.at(-1).rows, row => row.id), [1, 2], 'Last 7 Days changes the returned records');
   assert.equal(elements.get('trendDays').children.length, 7);
   await trend.load('This Month');
   assert.equal(results.at(-1).dates.start, '2026-09-01');
-  assert.deepEqual(Array.from(results.at(-1).rows, row => row.id), [1, 2, 3], 'This Month excludes future records and other staff');
+  assert.deepEqual(Array.from(results.at(-1).rows, row => row.id), [1, 2], 'This Month excludes future records and other staff');
   await trend.load('Custom', { from: '2026-09-16', to: '2026-09-16' });
   assert.deepEqual(Array.from(results.at(-1).rows, row => row.id), [1]);
   elements.get('refreshTrend').click();
@@ -78,7 +79,9 @@ for (const file of ['supabase-api.js', 'report-trend.js']) vm.runInContext(fs.re
   const staffRows = await context.GcordAPI.listTransactions({
     userId: 7, includeDeleted: true, useRecordedDate: true, fromDate: '2026-09-17', toDate: '2026-09-17'
   });
-  assert.deepEqual(Array.from(staffRows, row => Number(row.id)), [2, 3]);
+  assert.deepEqual(Array.from(staffRows, row => Number(row.id)), [2, 6]);
   assert(staffRows.every(row => row.dateClaimed === null));
+  const regularRows = await context.GcordAPI.listTransactions({userId: 7, useRecordedDate: true, fromDate: '2026-09-17', toDate: '2026-09-17'});
+  assert.deepEqual(Array.from(regularRows, row => Number(row.id)), [2]);
   console.log('Report filters: Manila day boundaries, presets, custom dates, refresh, chart counts, and user isolation PASS');
 })().catch(error => { console.error(error); process.exitCode = 1; });

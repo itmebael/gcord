@@ -171,6 +171,7 @@ BEGIN
     END IF;
   END IF;
   IF TG_OP='UPDATE' AND NEW.ref_no IS NOT DISTINCT FROM OLD.ref_no AND NEW.status IS NOT DISTINCT FROM OLD.status THEN RETURN NEW; END IF;
+  IF NEW.status <> 'verified' THEN RAISE EXCEPTION 'Transaction status must be Verified.'; END IF;
   NEW.ref_no := regexp_replace(COALESCE(NEW.ref_no, ''), '[^0-9]', '', 'g');
   IF NEW.ref_no = '' THEN RAISE EXCEPTION 'Reference number is required'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(NEW.ref_no, 0));
@@ -178,7 +179,7 @@ BEGIN
   WHERE regexp_replace(t.ref_no, '[^0-9]', '', 'g') = NEW.ref_no
     AND t.status = 'verified' AND t.id <> NEW.id ORDER BY t.id LIMIT 1;
   IF v_original IS NOT NULL THEN
-    NEW.status := 'duplicate'; NEW.matched_transaction_id := v_original;
+    RAISE EXCEPTION USING ERRCODE = 'GC001', MESSAGE = 'This reference has already been claimed.';
   ELSIF NEW.status = 'verified' OR (TG_OP = 'UPDATE' AND NEW.ref_no IS DISTINCT FROM OLD.ref_no) THEN
     NEW.matched_transaction_id := NULL;
   END IF;

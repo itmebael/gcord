@@ -147,7 +147,12 @@ BEGIN
   IF NOT public.app_is_admin() AND v_tx.created_by_user_id IS DISTINCT FROM v_actor THEN
     RAISE EXCEPTION 'You are not authorized to delete this transaction.';
   END IF;
-  IF v_tx.is_deleted THEN RAISE EXCEPTION 'This transaction is already deleted.'; END IF;
+  IF v_tx.is_deleted AND NOT (
+    v_tx.deleted_by_user_id IS NULL AND v_tx.deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+    AND v_tx.deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+  ) THEN
+    RAISE EXCEPTION 'This transaction is already archived.';
+  END IF;
 
   UPDATE public.transactions
   SET is_deleted = true, deleted_at = now(), deleted_by_user_id = v_actor,
@@ -206,7 +211,7 @@ BEGIN
   WHERE regexp_replace(t.ref_no, '[^0-9]', '', 'g') = NEW.ref_no
     AND t.status = 'verified' AND t.id <> NEW.id ORDER BY t.id LIMIT 1;
   IF v_original IS NOT NULL THEN
-    NEW.status := 'duplicate'; NEW.matched_transaction_id := v_original;
+    RAISE EXCEPTION USING ERRCODE = 'GC001', MESSAGE = 'This reference has already been claimed.';
   ELSIF NEW.status = 'verified' OR (TG_OP = 'UPDATE' AND NEW.ref_no IS DISTINCT FROM OLD.ref_no) THEN
     NEW.matched_transaction_id := NULL;
   END IF;
@@ -251,7 +256,7 @@ BEGIN
   IF p_amount IS NULL OR p_amount <= 0 OR p_amount > 9999999999.99
      OR p_amount <> round(p_amount, 2) THEN RAISE EXCEPTION 'Enter a positive amount with at most two decimal places.'; END IF;
   IF p_txn_date IS NULL THEN RAISE EXCEPTION 'Transaction date is required.'; END IF;
-  IF p_status IS NULL OR p_status NOT IN ('verified', 'duplicate') THEN RAISE EXCEPTION 'Invalid transaction status.'; END IF;
+  IF p_status IS NULL OR p_status <> 'verified' THEN RAISE EXCEPTION 'Invalid transaction status.'; END IF;
   IF p_source IS NULL OR p_source NOT IN ('scan', 'manual', 'upload', 'seed') THEN RAISE EXCEPTION 'Invalid transaction source.'; END IF;
   IF length(trim(p_notes)) > 500 THEN RAISE EXCEPTION 'Notes must be at most 500 characters.'; END IF;
   IF NOT public.app_is_admin() AND
@@ -316,7 +321,8 @@ BEGIN
  changed:=ROW(NEW.recipient_name,NEW.recipient_number,NEW.claimant_name,NEW.amount,NEW.txn_time,NEW.status,NEW.source,NEW.notes,NEW.sender_name,NEW.sender_number,NEW.claimed_at,NEW.claimed_by_name)
   IS DISTINCT FROM ROW(OLD.recipient_name,OLD.recipient_number,OLD.claimant_name,OLD.amount,OLD.txn_time,OLD.status,OLD.source,OLD.notes,OLD.sender_name,OLD.sender_number,OLD.claimed_at,OLD.claimed_by_name);
  IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN RAISE EXCEPTION 'Transaction attribution cannot be changed.'; END IF;
- IF changed OR NEW.is_deleted IS DISTINCT FROM OLD.is_deleted THEN
+ IF changed OR ROW(NEW.is_deleted,NEW.deleted_at,NEW.deleted_by_user_id,NEW.deleted_by_name,NEW.deletion_reason)
+    IS DISTINCT FROM ROW(OLD.is_deleted,OLD.deleted_at,OLD.deleted_by_user_id,OLD.deleted_by_name,OLD.deletion_reason) THEN
   IF COALESCE(current_setting('gcord.maintenance',true),'')<>'on' AND (actor IS NULL OR (NOT public.app_is_admin() AND OLD.created_by_user_id IS DISTINCT FROM actor)) THEN
    RAISE EXCEPTION 'You are not authorized to modify this transaction.';
   END IF;
@@ -352,7 +358,8 @@ BEGIN
     WHEN 'upload' THEN 'Transaction saved from an uploaded receipt'
     ELSE 'Transaction created' END;
   END IF;
- ELSIF NEW.is_deleted AND NOT OLD.is_deleted THEN
+ ELSIF NEW.is_deleted AND (NOT OLD.is_deleted OR
+    (OLD.deleted_by_user_id IS NULL AND NEW.deleted_by_user_id IS NOT NULL)) THEN
   IF COALESCE(current_setting('gcord.maintenance',true),'')='on' THEN
    code:='TRANSACTION_AUTOMATICALLY_ARCHIVED'; description:='Transaction archived by scheduled maintenance'; actor:=NULL;
   ELSE code:='TRANSACTION_ARCHIVED'; description:='Transaction archived'; END IF;
@@ -791,6 +798,7 @@ BEGIN
     END IF;
   END IF;
   IF TG_OP='UPDATE' AND NEW.ref_no IS NOT DISTINCT FROM OLD.ref_no AND NEW.status IS NOT DISTINCT FROM OLD.status THEN RETURN NEW; END IF;
+  IF NEW.status <> 'verified' THEN RAISE EXCEPTION 'Transaction status must be Verified.'; END IF;
   NEW.ref_no := regexp_replace(COALESCE(NEW.ref_no, ''), '[^0-9]', '', 'g');
   IF NEW.ref_no = '' THEN RAISE EXCEPTION 'Reference number is required'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended(NEW.ref_no, 0));
@@ -798,7 +806,7 @@ BEGIN
   WHERE regexp_replace(t.ref_no, '[^0-9]', '', 'g') = NEW.ref_no
     AND t.status = 'verified' AND t.id <> NEW.id ORDER BY t.id LIMIT 1;
   IF v_original IS NOT NULL THEN
-    NEW.status := 'duplicate'; NEW.matched_transaction_id := v_original;
+    RAISE EXCEPTION USING ERRCODE = 'GC001', MESSAGE = 'This reference has already been claimed.';
   ELSIF NEW.status = 'verified' OR (TG_OP = 'UPDATE' AND NEW.ref_no IS DISTINCT FROM OLD.ref_no) THEN
     NEW.matched_transaction_id := NULL;
   END IF;
@@ -885,54 +893,6 @@ REVOKE INSERT,UPDATE,DELETE ON public.notifications FROM PUBLIC,anon,authenticat
 NOTIFY pgrst,'reload schema';
 
 
--- Source: record_duplicate_scan.sql
--- Run after customer_claimant.sql and the earnings migrations.
--- Record a duplicate scan against the signed-in staff member, never as a claim.
-
-CREATE OR REPLACE FUNCTION public.app_record_duplicate_scan(p_ref text)
-RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog, public AS $$
-DECLARE v_uid bigint := public.app_current_user_id();
-  v_original public.transactions%ROWTYPE; v_id bigint;
-  v_ref text := regexp_replace(COALESCE(p_ref, ''), '[^0-9]', '', 'g');
-BEGIN
-  IF v_uid IS NULL THEN RAISE EXCEPTION 'Please sign in again.'; END IF;
-  IF v_ref = '' THEN RAISE EXCEPTION 'Reference number is required.'; END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended(v_ref || ':' || v_uid::text, 0));
-  -- Keep one blocked-scan row per user and reference. Each user can have their
-  -- own audited attempt; repeat scans by that same user do not add more rows.
-  SELECT id INTO v_id FROM public.transactions
-  WHERE regexp_replace(ref_no, '[^0-9]', '', 'g') = v_ref
-    AND status = 'duplicate' AND created_by_user_id = v_uid
-  ORDER BY id LIMIT 1 FOR UPDATE;
-  -- A negative ID tells the browser this was an existing record (without
-  -- changing the RPC return type or writing another transaction).
-  IF FOUND THEN RETURN -v_id; END IF;
-
-  SELECT * INTO v_original FROM public.transactions
-  WHERE regexp_replace(ref_no, '[^0-9]', '', 'g') = v_ref AND status = 'verified'
-  ORDER BY id LIMIT 1 FOR SHARE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'No original claimed transaction found.'; END IF;
-  INSERT INTO public.transactions
-    (ref_no, recipient_name, recipient_number, amount, txn_date, txn_time,
-     status, source, created_by_user_id, matched_transaction_id)
-  VALUES (v_ref, v_original.recipient_name, v_original.recipient_number,
-    v_original.amount, v_original.txn_date, v_original.txn_time,
-    'duplicate', 'scan', v_uid, v_original.id)
-  RETURNING id INTO v_id;
-  -- Also support databases without the earnings event trigger. If installed,
-  -- that trigger already inserted this event; the unique key prevents repeats.
-  INSERT INTO public.duplicate_events
-    (ref_no, original_transaction_id, duplicate_transaction_id, amount, resolved_status)
-  VALUES (v_ref, v_original.id, v_id, v_original.amount, 'blocked')
-  ON CONFLICT (original_transaction_id, duplicate_transaction_id) DO NOTHING;
-  RETURN v_id;
-END $$;
-REVOKE ALL ON FUNCTION public.app_record_duplicate_scan(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.app_record_duplicate_scan(text) TO anon, authenticated;
-NOTIFY pgrst, 'reload schema';
-
-
 -- Source: 20261108_receipt_provenance.sql
 
 ALTER TABLE public.scan_sessions ADD COLUMN IF NOT EXISTS proof_token uuid UNIQUE;
@@ -987,10 +947,7 @@ BEGIN
  IF actor IS NULL THEN RAISE EXCEPTION 'Please sign in again.'; END IF;
  IF NOT public.app_is_admin() AND NEW.created_by_user_id IS DISTINCT FROM actor THEN RAISE EXCEPTION 'Cannot create transactions for another staff member.'; END IF;
  IF NEW.ref_no !~ '^[0-9]{13}$' THEN RAISE EXCEPTION 'A valid 13-digit reference number is required.'; END IF;
- IF NEW.status::text='duplicate' THEN
-  IF EXISTS(SELECT 1 FROM public.transactions WHERE ref_no=NEW.ref_no AND status='duplicate' AND created_by_user_id=NEW.created_by_user_id) THEN RAISE EXCEPTION 'This duplicate attempt has already been recorded.'; END IF;
-  RETURN NEW;
- END IF;
+ IF NEW.status <> 'verified' THEN RAISE EXCEPTION 'Transaction status must be Verified.'; END IF;
  IF NULLIF(trim(NEW.recipient_name),'') IS NULL OR NEW.recipient_number !~ '^09[0-9]{9}$' OR NULLIF(trim(NEW.claimant_name),'') IS NULL THEN RAISE EXCEPTION 'Recipient, valid mobile number and claimant are required.'; END IF;
  IF NEW.source::text IN ('scan','upload') THEN
   SELECT * INTO proof FROM public.scan_sessions WHERE proof_token=NEW.receipt_proof FOR UPDATE;
@@ -1175,16 +1132,46 @@ BEGIN
  INSERT INTO public.transactions(ref_no,sender_name,sender_number,recipient_name,recipient_number,claimant_name,amount,txn_date,txn_time,source,created_by_user_id,receipt_proof)
  VALUES(p_details->>'ref_no',NULLIF(trim(p_details->>'sender_name'),''),NULLIF(trim(p_details->>'sender_number'),''),trim(p_details->>'recipient_name'),p_details->>'recipient_number',trim(p_details->>'claimant_name'),(p_details->>'amount')::numeric,(p_details->>'txn_date')::date,NULLIF(p_details->>'txn_time','')::time,(p_details->>'source')::public.txn_source,owner_id,NULLIF(p_details->>'receipt_proof','')::uuid)
  RETURNING * INTO saved;
- IF saved.status::text='duplicate' THEN
-  INSERT INTO public.duplicate_events(ref_no,original_transaction_id,duplicate_transaction_id,amount,resolved_status)
-  VALUES(saved.ref_no,saved.matched_transaction_id,saved.id,saved.amount,'blocked') ON CONFLICT(original_transaction_id,duplicate_transaction_id) DO NOTHING;
- END IF;
  RETURN to_jsonb(saved);
 END $$;
 REVOKE ALL ON FUNCTION public.app_create_transaction(jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.app_create_transaction(jsonb) TO anon,authenticated;
 -- Writes use locked RPCs. Direct REST calls cannot forge archive/edit metadata.
 REVOKE INSERT,UPDATE,DELETE ON public.transactions FROM PUBLIC,anon,authenticated;
+DROP FUNCTION IF EXISTS public.app_record_duplicate_scan(text);
+
+CREATE OR REPLACE VIEW public.v_transaction_stats AS
+SELECT count(*) AS total_transactions, count(*) AS verified_count,
+       0::bigint AS duplicate_blocked, coalesce(sum(amount), 0) AS total_cash_out
+FROM public.transactions
+WHERE status = 'verified' AND (NOT is_deleted OR (
+  deleted_by_user_id IS NULL AND deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+  AND deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+));
+
+CREATE OR REPLACE VIEW public.v_daily_transaction_trends AS
+SELECT txn_date, count(*) AS total_count, count(*) AS verified_count,
+       0::bigint AS duplicate_count, coalesce(sum(amount), 0) AS verified_amount
+FROM public.transactions
+WHERE status = 'verified' AND (NOT is_deleted OR (
+  deleted_by_user_id IS NULL AND deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+  AND deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+))
+GROUP BY txn_date ORDER BY txn_date DESC;
+
+CREATE OR REPLACE VIEW public.v_top_users_by_transactions AS
+SELECT u.id AS user_id, u.full_name, u.role, count(t.id) AS transaction_count,
+       coalesce(sum(t.amount), 0) AS total_cash_out
+FROM public.users u
+LEFT JOIN public.transactions t ON t.created_by_user_id = u.id AND t.status = 'verified'
+  AND (NOT t.is_deleted OR (
+    t.deleted_by_user_id IS NULL AND t.deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+    AND t.deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+  ))
+WHERE u.role = 'staff'
+GROUP BY u.id, u.full_name, u.role
+ORDER BY transaction_count DESC, total_cash_out DESC;
+
 NOTIFY pgrst,'reload schema';
 
 

@@ -17,6 +17,9 @@
 
 The bundle expects the existing session, verified-auth, signup demographics and earnings architecture. Its preflight checks stop without committing if prerequisites are missing. Existing `claimed_at` is Date Claimed. Existing soft-delete metadata stores archives; no parallel archive/date columns or transaction tables are created. Historical audit events establish the one-edit restriction without changing their transaction outcomes.
 
+Duplicate references are rejected during saving. Existing duplicate rows are retained and excluded from transaction lists and totals.
+Manually archived transactions appear in the Transaction Management archive and are excluded from transaction totals and reports. Records archived by scheduled maintenance still count as verified transactions.
+
 ## Verify deployment
 
 Run `npm ci`, then `npm test`. Run `npm run test:browser` with Edge installed, or set `BROWSER_EXECUTABLE` to a Chromium executable. The database suite uses an isolated PostgreSQL engine with the real migrations and pgcrypto. Browser tests use synthetic HTTP fixtures; they do not touch production records. Cron and live Supabase RLS must also be checked in the deployed project.

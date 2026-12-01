@@ -3,7 +3,7 @@ const files=[
  '20261130_transaction_claim_columns.sql',
  'transaction_management_enhancements.sql','edit_transaction_details.sql',
  '20261108_transaction_safeguards.sql','20261108_registration_age.sql','20261108_registration_rejection.sql',
- '20261108_operations.sql','record_duplicate_scan.sql','20261108_receipt_provenance.sql','20261108_google_auth.sql',
+ '20261108_operations.sql','20261108_receipt_provenance.sql','20261108_google_auth.sql',
  '20261108_auth_security.sql','20261108_transaction_api.sql','20261108_scheduler.sql'
 ];
 const header=`-- GCORD: all November 8 revisions for the EXISTING database.

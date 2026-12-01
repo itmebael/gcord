@@ -51,10 +51,7 @@ BEGIN
  IF actor IS NULL THEN RAISE EXCEPTION 'Please sign in again.'; END IF;
  IF NOT public.app_is_admin() AND NEW.created_by_user_id IS DISTINCT FROM actor THEN RAISE EXCEPTION 'Cannot create transactions for another staff member.'; END IF;
  IF NEW.ref_no !~ '^[0-9]{13}$' THEN RAISE EXCEPTION 'A valid 13-digit reference number is required.'; END IF;
- IF NEW.status::text='duplicate' THEN
-  IF EXISTS(SELECT 1 FROM public.transactions WHERE ref_no=NEW.ref_no AND status='duplicate' AND created_by_user_id=NEW.created_by_user_id) THEN RAISE EXCEPTION 'This duplicate attempt has already been recorded.'; END IF;
-  RETURN NEW;
- END IF;
+ IF NEW.status <> 'verified' THEN RAISE EXCEPTION 'Transaction status must be Verified.'; END IF;
  IF NULLIF(trim(NEW.recipient_name),'') IS NULL OR NEW.recipient_number !~ '^09[0-9]{9}$' OR NULLIF(trim(NEW.claimant_name),'') IS NULL THEN RAISE EXCEPTION 'Recipient, valid mobile number and claimant are required.'; END IF;
  IF NEW.source::text IN ('scan','upload') THEN
   SELECT * INTO proof FROM public.scan_sessions WHERE proof_token=NEW.receipt_proof FOR UPDATE;

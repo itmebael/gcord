@@ -22,12 +22,12 @@ for (const file of ['supabase-api.js', 'spreadsheet-export.js', 'verified-auth.j
 (async () => {
   const all = await context.GcordAPI.getTransactionStats({all: true});
   const report = await context.GcordAPI.getAdminReport({type: 'all'});
-  assert.equal(all.total, 1203);
+  assert.equal(all.total, 603);
   assert.equal(report.total, all.total);
   assert.equal(report.verified, all.verified);
-  assert.equal(report.duplicate, all.duplicate);
+  assert(report.transactions.every(tx => tx.status === 'verified'));
   const august = await context.GcordAPI.getAdminReport({fromDate: '2026-08-01', toDate: '2026-08-31', useRecordedDate: true});
-  assert.equal(august.total, 1202);
+  assert.equal(august.total, 602);
   assert(!august.transactions.some(r => r.id === '1202'), 'September PHT record excluded despite August receipt date');
   assert(august.transactions.some(r => r.id === '1203'), 'Start boundary included');
   assert.equal(august.transactions[0].recipient, 'Owner');

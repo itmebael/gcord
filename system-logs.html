@@ -427,7 +427,6 @@
   .log-action.warning { background: #FFF0D7; color: #A85B08; }
   .log-action.error { background: #FCE4E4; color: #AA3333; }
   .log-description { margin-top: 5px; max-width: 36ch; white-space: normal; overflow-wrap: anywhere; }
-  .log-actor { color: #356A86 !important; font-weight: 650; }
   .empty-state {
     grid-column: 1 / -1;
     border: 1px dashed #BFD2EB;
@@ -699,7 +698,7 @@
         (query ? 'No logs match your search.' : selectedDate ? ('No logs found for ' + formatDisplay(selectedDate) + '.') : 'No system logs found.') +
         '</div>';
     } else {
-      logList.innerHTML = '<table class="log-table"><thead><tr><th>ID</th><th>Logged on</th><th>Event area</th><th>Section</th><th>Action</th><th>Performed by</th></tr></thead><tbody>' +
+      logList.innerHTML = '<table class="log-table"><thead><tr><th>ID</th><th>Logged on</th><th>Event area</th><th>Section</th><th>Action</th></tr></thead><tbody>' +
         filtered.map(function (log) {
           return '<tr title="' + escapeHtml(log.message) + '">' +
             '<td class="log-id">' + escapeHtml(log.id) + '</td>' +
@@ -707,7 +706,6 @@
             '<td class="log-area">' + escapeHtml(log.area) + '</td>' +
             '<td class="log-section">' + escapeHtml(log.section) + '</td>' +
             '<td><span class="log-action ' + log.actionClass + '">' + escapeHtml(log.action) + '</span><div class="log-description">' + escapeHtml(log.message) + '</div></td>' +
-            '<td class="log-actor">' + escapeHtml(log.actor) + '</td>' +
             '</tr>';
         }).join('') + '</tbody></table>';
     }

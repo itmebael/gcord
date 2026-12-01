@@ -38,7 +38,7 @@ BEGIN
   WHERE regexp_replace(t.ref_no, '[^0-9]', '', 'g') = NEW.ref_no
     AND t.status = 'verified' AND t.id <> NEW.id ORDER BY t.id LIMIT 1;
   IF v_original IS NOT NULL THEN
-    NEW.status := 'duplicate'; NEW.matched_transaction_id := v_original;
+    RAISE EXCEPTION USING ERRCODE = 'GC001', MESSAGE = 'This reference has already been claimed.';
   ELSIF NEW.status = 'verified' OR (TG_OP = 'UPDATE' AND NEW.ref_no IS DISTINCT FROM OLD.ref_no) THEN
     NEW.matched_transaction_id := NULL;
   END IF;
@@ -83,7 +83,7 @@ BEGIN
   IF p_amount IS NULL OR p_amount <= 0 OR p_amount > 9999999999.99
      OR p_amount <> round(p_amount, 2) THEN RAISE EXCEPTION 'Enter a positive amount with at most two decimal places.'; END IF;
   IF p_txn_date IS NULL THEN RAISE EXCEPTION 'Transaction date is required.'; END IF;
-  IF p_status IS NULL OR p_status NOT IN ('verified', 'duplicate') THEN RAISE EXCEPTION 'Invalid transaction status.'; END IF;
+  IF p_status IS NULL OR p_status <> 'verified' THEN RAISE EXCEPTION 'Invalid transaction status.'; END IF;
   IF p_source IS NULL OR p_source NOT IN ('scan', 'manual', 'upload', 'seed') THEN RAISE EXCEPTION 'Invalid transaction source.'; END IF;
   IF length(trim(p_notes)) > 500 THEN RAISE EXCEPTION 'Notes must be at most 500 characters.'; END IF;
   IF NOT public.app_is_admin() AND

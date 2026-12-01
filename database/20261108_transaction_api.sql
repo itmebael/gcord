@@ -14,15 +14,45 @@ BEGIN
  INSERT INTO public.transactions(ref_no,sender_name,sender_number,recipient_name,recipient_number,claimant_name,amount,txn_date,txn_time,source,created_by_user_id,receipt_proof)
  VALUES(p_details->>'ref_no',NULLIF(trim(p_details->>'sender_name'),''),NULLIF(trim(p_details->>'sender_number'),''),trim(p_details->>'recipient_name'),p_details->>'recipient_number',trim(p_details->>'claimant_name'),(p_details->>'amount')::numeric,(p_details->>'txn_date')::date,NULLIF(p_details->>'txn_time','')::time,(p_details->>'source')::public.txn_source,owner_id,NULLIF(p_details->>'receipt_proof','')::uuid)
  RETURNING * INTO saved;
- IF saved.status::text='duplicate' THEN
-  INSERT INTO public.duplicate_events(ref_no,original_transaction_id,duplicate_transaction_id,amount,resolved_status)
-  VALUES(saved.ref_no,saved.matched_transaction_id,saved.id,saved.amount,'blocked') ON CONFLICT(original_transaction_id,duplicate_transaction_id) DO NOTHING;
- END IF;
  RETURN to_jsonb(saved);
 END $$;
 REVOKE ALL ON FUNCTION public.app_create_transaction(jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.app_create_transaction(jsonb) TO anon,authenticated;
 -- Writes use locked RPCs. Direct REST calls cannot forge archive/edit metadata.
 REVOKE INSERT,UPDATE,DELETE ON public.transactions FROM PUBLIC,anon,authenticated;
+DROP FUNCTION IF EXISTS public.app_record_duplicate_scan(text);
+
+CREATE OR REPLACE VIEW public.v_transaction_stats AS
+SELECT count(*) AS total_transactions, count(*) AS verified_count,
+       0::bigint AS duplicate_blocked, coalesce(sum(amount), 0) AS total_cash_out
+FROM public.transactions
+WHERE status = 'verified' AND (NOT is_deleted OR (
+  deleted_by_user_id IS NULL AND deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+  AND deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+));
+
+CREATE OR REPLACE VIEW public.v_daily_transaction_trends AS
+SELECT txn_date, count(*) AS total_count, count(*) AS verified_count,
+       0::bigint AS duplicate_count, coalesce(sum(amount), 0) AS verified_amount
+FROM public.transactions
+WHERE status = 'verified' AND (NOT is_deleted OR (
+  deleted_by_user_id IS NULL AND deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+  AND deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+))
+GROUP BY txn_date ORDER BY txn_date DESC;
+
+CREATE OR REPLACE VIEW public.v_top_users_by_transactions AS
+SELECT u.id AS user_id, u.full_name, u.role, count(t.id) AS transaction_count,
+       coalesce(sum(t.amount), 0) AS total_cash_out
+FROM public.users u
+LEFT JOIN public.transactions t ON t.created_by_user_id = u.id AND t.status = 'verified'
+  AND (NOT t.is_deleted OR (
+    t.deleted_by_user_id IS NULL AND t.deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+    AND t.deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+  ))
+WHERE u.role = 'staff'
+GROUP BY u.id, u.full_name, u.role
+ORDER BY transaction_count DESC, total_cash_out DESC;
+
 NOTIFY pgrst,'reload schema';
 COMMIT;

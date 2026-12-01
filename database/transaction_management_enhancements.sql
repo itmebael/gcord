@@ -118,7 +118,12 @@ BEGIN
   IF NOT public.app_is_admin() AND v_tx.created_by_user_id IS DISTINCT FROM v_actor THEN
     RAISE EXCEPTION 'You are not authorized to delete this transaction.';
   END IF;
-  IF v_tx.is_deleted THEN RAISE EXCEPTION 'This transaction is already deleted.'; END IF;
+  IF v_tx.is_deleted AND NOT (
+    v_tx.deleted_by_user_id IS NULL AND v_tx.deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+    AND v_tx.deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+  ) THEN
+    RAISE EXCEPTION 'This transaction is already archived.';
+  END IF;
 
   UPDATE public.transactions
   SET is_deleted = true, deleted_at = now(), deleted_by_user_id = v_actor,
