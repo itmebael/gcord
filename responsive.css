@@ -20,7 +20,6 @@
 
 @media (max-width: 840px) {
   .staff-ui .main { padding: 16px; }
-  .staff-ui .account-header { gap: 12px; padding: 12px 16px; }
   .staff-ui .account-header .welcome { min-width: 0; overflow-wrap: anywhere; }
   .staff-ui .account-dropdowns { flex-shrink: 0; gap: 8px; }
   .staff-ui .account-toggle { width: 44px; height: 44px; flex-shrink: 0; }
@@ -69,14 +68,13 @@
 
 @media (max-width: 520px) {
   .staff-ui .main { padding: 12px; }
-  .staff-ui .account-header { padding: 10px; gap: 8px; }
   .staff-ui .account-header .welcome { font-size: 12px; text-align: left; }
   .staff-ui .account-dropdowns { gap: 6px; }
   .staff-ui .account-panel { width: min(380px, calc(100vw - 48px)); }
   .staff-ui .transaction-view .transaction-stat strong { font-size: clamp(20px, 5vw, 26px); }
   .staff-ui .transaction-view .transaction-stat { padding: 12px; }
   .staff-ui .transaction-view .transaction-row:not(.head) { padding: 12px; gap: 12px; }
-  .staff-ui .staff-banner { flex-direction: column; align-items: stretch; padding: 18px; }
+  .staff-ui .staff-banner { flex-direction: column; align-items: stretch; }
   .staff-ui .staff-scan-link { min-height: 44px; text-align: center; }
   .staff-ui .staff-legend { flex-wrap: wrap; gap: 8px 14px; }
   .staff-ui .staff-bar-pair i { width: min(13px, 30%); }
@@ -278,9 +276,44 @@ dialog[open] {
   }
 }
 
+@media screen {
+  body.staff-ui .main > :is(.staff-topbar, .staff-page-topbar) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 68px;
+    margin: 0 auto 16px;
+    padding: 10px 20px;
+    border-radius: 18px;
+    gap: 12px;
+    flex-wrap: nowrap;
+  }
+
+  body.staff-ui .main :is(.staff-page-banner, .staff-banner, .transaction-header) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 112px;
+    align-content: center;
+    padding: 16px 22px;
+    border-radius: 18px;
+  }
+
+  body.staff-ui .main :is(.staff-page-banner, .staff-banner, .transaction-header) h1 {
+    font-size: clamp(23px, 2.4vw, 32px);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+}
+
 @media screen and (max-width: 840px) {
-  body.staff-ui .transaction-header {
-    padding: 16px;
+  body.staff-ui .main > :is(.staff-topbar, .staff-page-topbar) {
+    min-height: 62px;
+    padding: 8px 12px 8px 58px;
+    border-radius: 16px;
+  }
+
+  body.staff-ui .main :is(.staff-page-banner, .staff-banner, .transaction-header) {
+    min-height: 96px;
+    padding: 14px 16px;
     border-radius: 16px;
   }
   body.staff-ui .transaction-header .page-title { color: #fff; }

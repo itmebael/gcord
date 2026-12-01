@@ -581,7 +581,7 @@
         if (options.fromDate) q = q.gte('txn_date', options.fromDate);
         if (options.toDate) q = q.lte('txn_date', options.toDate);
       }
-      q = q.eq('status', 'verified');
+      if (!options.includeDuplicates) q = q.eq('status', 'verified');
       if (options.deletedOnly) q = q.eq('is_deleted', true);
       return q;
     }

@@ -6,8 +6,10 @@
   var filter = document.getElementById('reportPeriod'), form = document.getElementById('reportFilters');
   var from = document.getElementById('reportFrom'), to = document.getElementById('reportTo');
   var notice = document.getElementById('reportFilterStatus'), dialog = document.getElementById('staffReportDetails');
+  var pagination = document.getElementById('reportPagination');
+  function statusLabel(row) { return row.status === 'duplicate' ? 'Duplicate' : 'Verified'; }
   function recordedAt(row) {
-    var date = GcordAPI.parseDatabaseTimestamp(row.created_at);
+    var date = GcordAPI.parseDatabaseTimestamp(row.createdAt);
     return isNaN(date.getTime()) ? 'Unavailable' : date.toLocaleString('en-PH', {
       timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
     }) + ' PHT';
@@ -15,7 +17,7 @@
   function empty(message) { body.replaceChildren(); var tr=document.createElement('tr'),td=document.createElement('td'); td.colSpan=4;td.textContent=message;tr.appendChild(td);body.appendChild(tr); }
   function details(row) {
     var fields = document.getElementById('staffReportDetailFields'); fields.replaceChildren();
-    [['Reference number',row.ref_no],['Recipient (GCash owner)',row.recipient_name],['Claimed by',row.claimant_name],['GCash number',row.recipient_number],['Amount',money.format(row.amount)],['Recorded at',recordedAt(row)],['Receipt date',row.txn_date],['Date Claimed',row.claimed_at ? GcordAPI.manilaDateKey(GcordAPI.parseDatabaseTimestamp(row.claimed_at)) : 'Unclaimed'],['Receipt time',row.txn_time],['Status','Verified'],['Source',row.source]].forEach(function(item){
+    [['Reference number',row.ref],['Recipient (GCash owner)',row.recipient],['Claimed by',row.claimant],['GCash number',row.number],['Amount',money.format(row.amount)],['Recorded at',recordedAt(row)],['Receipt date',row.txnDate],['Date Claimed',row.recordedDate],['Receipt time',row.txnTime],['Status',statusLabel(row)],['Source',row.source]].forEach(function(item){
       var term=document.createElement('dt'), value=document.createElement('dd'); term.textContent=item[0];value.textContent=item[1] || 'Unavailable';fields.append(term,value);
     });
     dialog.showModal();
@@ -24,19 +26,26 @@
     body.replaceChildren();
     rows.slice(page*size,(page+1)*size).forEach(function(row){
       var tr=document.createElement('tr');
-      [row.ref_no,money.format(row.amount),'Verified'].forEach(function(value,index){var td=document.createElement('td');td.textContent=value; if(index===2) td.className='report-verified';tr.appendChild(td);});
-      var td=document.createElement('td'),button=document.createElement('button');button.type='button';button.className='earnings-button';button.textContent='View details';button.setAttribute('aria-label','View details for reference '+row.ref_no);button.addEventListener('click',function(){details(row);});td.appendChild(button);tr.appendChild(td);body.appendChild(tr);
+      [row.ref,money.format(row.amount)].forEach(function(value){var td=document.createElement('td');td.textContent=value;tr.appendChild(td);});
+      var statusCell = tr.insertCell();
+      var statusBadge = document.createElement('span');
+      statusBadge.className = 'report-status report-' + row.status;
+      statusBadge.textContent = statusLabel(row);
+      statusCell.appendChild(statusBadge);
+      var td=document.createElement('td'),button=document.createElement('button');button.type='button';button.className='earnings-button';button.textContent='View details';button.setAttribute('aria-label','View details for reference '+row.ref);button.addEventListener('click',function(){details(row);});td.appendChild(button);tr.appendChild(td);body.appendChild(tr);
     });
     if(!rows.length) empty('No transactions in the selected period.');
+    pagination.hidden = rows.length <= size;
     document.getElementById('reportPrev').disabled=page===0;
     document.getElementById('reportNext').disabled=(page+1)*size>=rows.length;
     document.getElementById('reportPage').textContent='Page '+(page+1)+' of '+Math.max(1,Math.ceil(rows.length/size));
   }
   window.addEventListener('staff-report-loading',function(){
     rows=[];download.disabled=true;dialog.close();empty('Loading transactions...');
+    pagination.hidden = true;
     ['reportTotal','reportVerified','reportAmount'].forEach(function(id){document.getElementById(id).textContent='—';});
     document.getElementById('reportPrev').disabled=document.getElementById('reportNext').disabled=true;
-    notice.textContent='Updating the chart, totals and transactions...';
+    notice.textContent='Updating totals and transactions...';
   });
   window.addEventListener('staff-report-data',function(event){
     rows=event.detail.rows; dates=event.detail.dates; page=0;
@@ -56,7 +65,7 @@
       if(from.value>to.value) {notice.textContent='End date must be on or after start date.';return;}
       if((Date.parse(to.value)-Date.parse(from.value))/86400000>365) {notice.textContent='Choose a range of up to one year.';return;}
     }
-    window.GcordReportTrend.load(filter.value,filter.value==='Custom'?{from:from.value,to:to.value}:undefined);
+    window.GcordStaffReport.load(filter.value,filter.value==='Custom'?{from:from.value,to:to.value}:undefined);
   }
   filter.addEventListener('change',function(){var custom=filter.value==='Custom';from.disabled=to.disabled=!custom;from.required=to.required=custom;document.getElementById('reportFromLabel').hidden=document.getElementById('reportToLabel').hidden=!custom;if(!custom)apply();else notice.textContent='Choose a date range and select Apply filter. Current results remain labeled with their applied dates.';});
   function stagedRange(){if(filter.value==='Custom'){download.disabled=true;notice.textContent='Apply a valid date range before exporting.';}}
@@ -68,11 +77,12 @@
   dialog.addEventListener('click',function(event){if(event.target===dialog){var r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
   download.addEventListener('click',function(){
     if(!dates||download.disabled)return;
-    var data=[['Reference','Recipient (GCash owner)','Claimed by','Recorded at (PHT)','Receipt date','Receipt time','Amount (PHP)','Status','Date Claimed']].concat(rows.map(function(row){return [row.ref_no,row.recipient_name,row.claimant_name,recordedAt(row),row.txn_date,row.txn_time,row.amount,row.status,row.claimed_at ? GcordAPI.manilaDateKey(GcordAPI.parseDatabaseTimestamp(row.claimed_at)) : ''];}));
+    var data=[['Reference','Recipient (GCash owner)','Claimed by','Recorded at (PHT)','Receipt date','Receipt time','Amount (PHP)','Status','Date Claimed']].concat(rows.map(function(row){return [row.ref,row.recipient,row.claimant,recordedAt(row),row.txnDate,row.txnTime,row.amount,row.status,row.recordedDate];}));
     var filename='transactions-'+dates.start+'-to-'+dates.end+'.xlsx';
     GcordExportPreview(data, filename, function () {
     var url=URL.createObjectURL(new Blob([GcordSpreadsheet(data)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
     var link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
     });
   });
+  apply();
 })();

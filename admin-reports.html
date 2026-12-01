@@ -748,7 +748,7 @@
     reportHead.innerHTML =
       '<tr>' +
         '<th>Ref #</th><th>Recipient (GCash owner)</th><th>Claimed by</th><th>Number</th><th>Amount</th>' +
-        '<th>Status</th><th>Recorded By</th><th>Transaction Date</th><th>Recorded Date</th><th>Recorded Time</th><th>Date Claimed</th>' +
+        '<th>Status</th><th>Recorded By</th><th>Transaction Date</th><th>Recorded Time</th><th>Date Claimed</th>' +
       '</tr>';
 
     if (!rows.length) {
@@ -772,9 +772,8 @@
         '<td>' + pill + '</td>' +
         '<td>' + escapeHtml(tx.staffName || '—') + '</td>' +
         '<td>' + escapeHtml(tx.date || '—') + '</td>' +
-        '<td>' + escapeHtml(tx.recordedDate || '—') + '</td>' +
         '<td>' + escapeHtml(tx.recordedTime || '—') + '</td>' +
-        '<td>' + escapeHtml(tx.dateClaimed || 'Not recorded') + '</td>' +
+        '<td>' + escapeHtml(tx.recordedDate || '—') + '</td>' +
       '</tr>';
     }).join('');
   }
@@ -892,11 +891,11 @@
         lines.push([u.staffName, u.total, u.verified, GcordAPI.formatAmount(u.cashOut)]);
       });
     } else {
-      lines.push(['Ref No', 'Recipient (GCash owner)', 'Claimed by', 'Number', 'Amount', 'Status', 'Recorded By', 'Transaction Date', 'Recorded Date', 'Recorded Time', 'Date Claimed']);
+      lines.push(['Ref No', 'Recipient (GCash owner)', 'Claimed by', 'Number', 'Amount', 'Status', 'Recorded By', 'Transaction Date', 'Recorded Time', 'Date Claimed']);
       (report.transactions || []).forEach(function (tx) {
         lines.push([
           tx.ref, tx.recipient, tx.claimant || '', tx.number, tx.amountLabel, tx.status,
-          tx.staffName, tx.date, tx.recordedDate, tx.recordedTime, tx.dateClaimed || ''
+          tx.staffName, tx.date, tx.recordedTime, tx.recordedDate
         ]);
       });
 
@@ -935,7 +934,7 @@
 
     var txns = report.transactions || [];
     previewTitle.textContent = 'Preview — Transactions (' + Math.min(txns.length, maxPreview) + ' of ' + txns.length + ' rows)';
-    head.innerHTML = '<tr><th>Ref #</th><th>Recipient</th><th>Amount</th><th>Status</th><th>Recorded By</th><th>Recorded Date</th></tr>';
+    head.innerHTML = '<tr><th>Ref #</th><th>Recipient</th><th>Amount</th><th>Status</th><th>Recorded By</th><th>Date Claimed</th></tr>';
     if (!txns.length) {
       body.innerHTML = '<tr><td colspan="6">No transaction rows to export.</td></tr>';
       return;
@@ -943,7 +942,7 @@
     body.innerHTML = txns.slice(0, maxPreview).map(function (tx) {
       return '<tr><td>' + escapeHtml(tx.ref || '—') + '</td><td>' + escapeHtml(tx.recipient || '—') + '</td><td>' +
         (tx.amountLabel || '—') + '</td><td>' + (tx.status || '—') + '</td><td>' +
-        escapeHtml(tx.staffName || '—') + '</td><td>' + (tx.recordedDate || tx.date || '—') + '</td></tr>';
+        escapeHtml(tx.staffName || '—') + '</td><td>' + escapeHtml(tx.recordedDate || '—') + '</td></tr>';
     }).join('');
   }
 
