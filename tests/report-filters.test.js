@@ -58,20 +58,20 @@ for (const file of ['supabase-api.js', 'staff-report-data.js']) vm.runInContext(
   await loader.load('Today');
   let report = results.at(-1);
   assert.equal(report.dates.start, '2026-09-17', 'Today follows Manila even while UTC is September 16');
-  assert.deepEqual(Array.from(report.rows, row => Number(row.id)), [2, 3], 'Includes entire Manila day, ignores receipt dates and other users');
+  assert.deepEqual(Array.from(report.rows, row => Number(row.id)), [2], 'Uses Manila recorded dates and excludes duplicate records and other users');
   await loader.load('Last 7 Days');
   assert.equal(results.at(-1).dates.start, '2026-09-11');
-  assert.deepEqual(Array.from(results.at(-1).rows, row => Number(row.id)), [1, 2, 3], 'Last 7 Days changes the returned records');
+  assert.deepEqual(Array.from(results.at(-1).rows, row => Number(row.id)), [1, 2], 'Last 7 Days changes the returned records');
   await loader.load('This Month');
   assert.equal(results.at(-1).dates.start, '2026-09-01');
-  assert.deepEqual(Array.from(results.at(-1).rows, row => Number(row.id)), [1, 2, 3], 'This Month excludes future records and other staff');
+  assert.deepEqual(Array.from(results.at(-1).rows, row => Number(row.id)), [1, 2], 'This Month excludes future records and other staff');
   await loader.load('Custom', { from: '2026-09-16', to: '2026-09-16' });
   assert.deepEqual(Array.from(results.at(-1).rows, row => Number(row.id)), [1]);
   await loader.load('Custom', { from: '2026-01-01', to: '2026-01-01' });
   assert.equal(results.at(-1).rows.length, 0);
   hasClaimDate = false;
   await loader.load('Today');
-  assert.deepEqual(Array.from(results.at(-1).rows, row => row.status), ['verified', 'duplicate']);
+  assert.deepEqual(Array.from(results.at(-1).rows, row => row.status), ['verified']);
   const staffRows = await context.GcordAPI.listTransactions({
     userId: 7, includeDeleted: true, useRecordedDate: true, fromDate: '2026-09-17', toDate: '2026-09-17'
   });
@@ -79,5 +79,5 @@ for (const file of ['supabase-api.js', 'staff-report-data.js']) vm.runInContext(
   assert(staffRows.every(row => row.dateClaimed === null));
   const regularRows = await context.GcordAPI.listTransactions({userId: 7, useRecordedDate: true, fromDate: '2026-09-17', toDate: '2026-09-17'});
   assert.deepEqual(Array.from(regularRows, row => Number(row.id)), [2]);
-  console.log('Report filters: Manila day boundaries, presets, custom dates, duplicate status, missing claim dates, and user isolation PASS');
+  console.log('Report filters: Manila day boundaries, presets, custom dates, duplicate exclusion, missing claim dates, and user isolation PASS');
 })().catch(error => { console.error(error); process.exitCode = 1; });

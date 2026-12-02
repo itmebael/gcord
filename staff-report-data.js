@@ -20,7 +20,7 @@
       if (session.error) throw session.error;
       if(String(session.data)!==String(user.id)) throw new Error('Please sign in again to view your transactions.');
       var rows = await GcordAPI.listTransactions({
-        userId: user.id, useRecordedDate: true, includeDuplicates: true,
+        userId: user.id, useRecordedDate: true,
         fromDate: dates.start, toDate: dates.end
       });
       if(token === version) window.dispatchEvent(new CustomEvent('staff-report-data', {detail:{rows:rows,dates:dates}}));
