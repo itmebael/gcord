@@ -265,7 +265,6 @@
     place-items: center;
     cursor: pointer;
   }
-  .action-btn.edit { background: #DCEBFF; color: #1D5BD6; }
   .action-btn.delete { background: #FDEAEA; color: #DC2626; }
   .action-btn.deactivate { background: #FFF4E0; color: #D97706; }
   .action-btn.activate { background: #E4F8EF; color: #0F9B6A; }
@@ -963,8 +962,6 @@
           '</button>';
       }
 
-      var editTitle = (u.role === 'admin' || u.role === 'super_admin') ? 'Change to Staff' : 'Promote to Admin';
-
       return '' +
         '<div class="table-row' + (active ? '' : ' inactive-row') + '" data-id="' + u.id + '">' +
           '<div class="name">' + name + '</div>' +
@@ -972,9 +969,6 @@
           '<div class="role-cell"><span class="role-pill">' + roleLabel(u.role) + '</span></div>' +
           '<div class="status-cell">' + statusPill + '</div>' +
           '<div class="actions">' +
-            '<button class="action-btn edit" type="button" data-action="edit" title="' + editTitle + '" aria-label="Edit role for ' + name + '">' +
-              '<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3l1 1a2.1 2.1 0 0 1 0 3L8 20l-4 1 1-4 11.5-13.5z"/></svg>' +
-            '</button>' +
             '<button class="btn ghost" type="button" data-action="review">Review</button>' +
             actionBtn +
           '</div>' +
@@ -1200,37 +1194,6 @@
         await loadUsers();
       } catch (err) {
         showToast(err.message || 'Activate failed.', true);
-      }
-    }
-
-    if (btn.dataset.action === 'edit') {
-      var me = GcordAPI.getSession();
-      if (me && Number(me.id) === id) {
-        showToast('You cannot change your own role.', true);
-        return;
-      }
-
-      if (user.role === 'admin' || user.role === 'super_admin') {
-        if (!confirm('Change ' + (user.full_name || user.email) + ' from Admin to Staff?')) return;
-        try {
-          await GcordAPI.updateUser(id, { role: 'staff' });
-          showToast('Role updated to Staff.');
-          await loadUsers();
-        } catch (err) {
-          showToast(err.message || 'Update failed.', true);
-        }
-        return;
-      }
-
-      if (user.role === 'staff') {
-        if (!confirm('Promote ' + (user.full_name || user.email) + ' to Admin?')) return;
-        try {
-          await GcordAPI.updateUser(id, { role: 'admin' });
-          showToast('Role updated to Admin.');
-          await loadUsers();
-        } catch (err) {
-          showToast(err.message || 'Update failed.', true);
-        }
       }
     }
   });

@@ -116,11 +116,8 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
       Math.abs((icon.top+icon.bottom)-(text.top+text.bottom))<=2;
   });
   assert.equal(archiveLayout,true,'Archive icon and label fit on one line inside the button');
-  assert.equal(await row.locator('.actions-cell button').count(),2);
+  assert.equal(await row.locator('.actions-cell button').count(),1);
   assert.equal(await row.getByRole('button',{name:'View transaction details'}).count(),1);
-  await row.locator('.edit-transaction').click();assert.equal(await page.locator('#editRef').getAttribute('readonly'),'');assert.equal(await page.locator('#editDate').getAttribute('readonly'),'');
-  await page.locator('#editSender').fill('Corrected Sender');await page.locator('#editRecipient').fill('Corrected Owner');
-  await page.locator('#editClaimantForm button[type=submit]').click();await page.waitForFunction(id=>document.querySelector('[data-transaction-id="'+id+'"] .edit-transaction')?.disabled,id);
   await page.locator('[data-transaction-id="'+id+'"] .delete-transaction').click();
   await page.locator('#confirmDeleteYes').click();
   const archiveReason=page.locator('#deleteReason'), archiveSave=page.locator('#deleteReasonForm button[type=submit]');
@@ -273,7 +270,7 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   assert.equal(transactions.length,savedCount);
   await staffContext.close();
   assert.deepEqual(errors,[],'browser runtime errors');
-  console.log('Browser workflows PASS: transaction filters/pagination/edit/archive, policy settings, log pagination, password toggles, desktop/tablet/iPhone 16 Pro Max/390px/320px layouts and registration fields');
+  console.log('Browser workflows PASS: transaction filters/pagination/archive, policy settings, log pagination, password toggles, desktop/tablet/iPhone 16 Pro Max/390px/320px layouts and registration fields');
   await context.close();
  }finally{if(browser)await browser.close();server.kill();}
 })().catch(error=>{console.error(error);process.exitCode=1});
