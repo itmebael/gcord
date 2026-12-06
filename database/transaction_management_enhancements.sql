@@ -85,7 +85,11 @@ BEGIN
   IF NOT public.app_is_admin() AND v_tx.created_by_user_id IS DISTINCT FROM v_actor THEN
     RAISE EXCEPTION 'You are not authorized to edit this transaction.';
   END IF;
-  IF v_tx.is_deleted THEN RAISE EXCEPTION 'Deleted transactions cannot be edited.'; END IF;
+  IF v_tx.is_deleted AND NOT (
+    v_tx.deleted_by_user_id IS NULL
+    AND v_tx.deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+    AND v_tx.deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+  ) THEN RAISE EXCEPTION 'Deleted transactions cannot be edited.'; END IF;
 
   IF v_tx.claimant_name IS DISTINCT FROM v_name THEN
     UPDATE public.transactions SET claimant_name = v_name, updated_at = now()

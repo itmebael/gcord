@@ -286,7 +286,7 @@
   }
   .transaction-row {
     display: grid;
-    grid-template-columns: minmax(128px, 1.1fr) minmax(120px, 1fr) minmax(92px, .9fr) minmax(92px, .8fr) minmax(90px, .8fr) minmax(90px, .8fr) minmax(100px, .8fr) minmax(78px, .7fr) 110px;
+    grid-template-columns: minmax(128px, 1.1fr) minmax(120px, 1fr) minmax(92px, .9fr) minmax(92px, .8fr) minmax(90px, .8fr) minmax(90px, .8fr) minmax(100px, .8fr) minmax(78px, .7fr) 144px;
     align-items: center;
     min-height: 70px;
     padding: 10px 12px;
@@ -359,7 +359,7 @@
     flex: 0 0 auto;
   }
   .view-details { justify-content: center; white-space: nowrap; }
-  .transaction-ops { display: flex; justify-content: flex-start; }
+  .transaction-ops { display: flex; gap: 6px; justify-content: flex-start; }
   .transaction-op { width: 34px; height: 34px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; padding: 0; border: 1px solid #d5e0ef; border-radius: 10px; background: #fff; color: #1d4ed8; cursor: pointer; }
   .staff-ui .transaction-view .transaction-op.delete {
     width: auto;
@@ -389,11 +389,7 @@
   .txn-dialog p { color:#64748b; margin:0 0 16px; line-height:1.5; }
   .txn-dialog label { display:grid; gap:7px; font-size:13px; font-weight:800; color:#334155; }
   .txn-dialog input,.txn-dialog textarea,.txn-dialog select { width:100%; min-width:0; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:10px; padding:11px 12px; font:inherit; font-weight:500; color:#0f172a; background:#fff; }
-  .txn-edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-  .txn-edit-grid .full-width { grid-column:1/-1; }
-  .txn-edit-grid input[readonly],.txn-edit-grid input:disabled,.txn-edit-grid select:disabled { background:#f1f5f9; color:#64748b; }
   .txn-edit-error { margin:14px 0 0; color:#b42318; font-size:13px; }
-  @media(max-width:520px) { .txn-edit-grid { grid-template-columns:minmax(0,1fr); } }
   .txn-dialog textarea { min-height:105px; resize:vertical; }
   .txn-dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:20px; }
   .txn-dialog-actions button { min-height:40px; padding:0 17px; border:0; border-radius:10px; font:inherit; font-weight:800; cursor:pointer; background:#eff4f9; color:#334155; }
@@ -623,6 +619,7 @@
     align-items: start;
   }
   #recordedByDetailRow[hidden] { display: none; }
+  .transaction-detail-row[hidden] { display: none; }
   .transaction-detail-row strong {
     font-size: 12px;
     color: #64748B;
@@ -1108,7 +1105,6 @@
         row.dataset.manuallyArchived = String(tx.isManuallyArchived);
         row.dataset.txnDate = tx.txnDate || "";
         row.dataset.dateClaimed = tx.recordedDate || 'Not recorded';
-        row.dataset.receiptVerification = tx.receiptVerification;
         row.dataset.editCount = String(tx.editCount);
         row.dataset.sender = tx.sender || '';
         row.dataset.senderNumber = tx.senderNumber || '';
@@ -1144,6 +1140,7 @@
         const canManage = isAdminUser || String(tx.createdBy) === String(currentUser.id);
         if (canManage && !tx.isManuallyArchived) {
           actionsCell.innerHTML = '<div class="transaction-ops">' +
+            '<button class="transaction-op edit-transaction" type="button" aria-label="Edit claimant name" title="Edit claimant name"><svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m16 4 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/></svg></button>' +
             '<button class="transaction-op delete delete-transaction" type="button" aria-label="Archive transaction" title="Archive transaction"><svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>Archive</button></div>';
         } else {
           actionsCell.textContent = tx.isManuallyArchived ? 'Archived' : '—';
@@ -1203,7 +1200,6 @@
 
     const transactionDetailModal = document.getElementById('transactionDetailModal');
     const transactionDetailClose = transactionDetailModal?.querySelector('.transaction-detail-close');
-    const detailRef = document.getElementById('detailRef');
     const detailRecipient = document.getElementById('detailRecipient');
     const detailNumber = document.getElementById('detailNumber');
     const detailDate = document.getElementById('detailDate');
@@ -1214,16 +1210,18 @@
 
     function openTransactionDetail(row) {
       if (!transactionDetailModal) return;
-      detailRef.textContent = row.dataset.ref || '';
       detailRecipient.textContent = row.dataset.recipient || 'Unknown';
       document.getElementById('detailClaimant').textContent = row.dataset.claimant || 'Not recorded';
       detailNumber.textContent = row.dataset.number || '—';
       detailDate.textContent = row.dataset.date || '—';
       detailTime.textContent = row.dataset.time || '—';
       detailAmount.textContent = row.dataset.amount || '—';
-      document.getElementById('detailSender').textContent = row.dataset.sender || 'Not recorded';
-      document.getElementById('detailSenderNumber').textContent = row.dataset.senderNumber || 'Not recorded';
-      document.getElementById('detailReceiptVerification').textContent = row.dataset.receiptVerification === 'not_applicable' ? 'Manual entry' : 'Payment verification required';
+      const sender = document.getElementById('detailSender');
+      sender.textContent = row.dataset.sender?.trim() || '';
+      sender.parentElement.hidden = !sender.textContent;
+      const senderNumber = document.getElementById('detailSenderNumber');
+      senderNumber.textContent = row.dataset.senderNumber?.trim() || '';
+      senderNumber.parentElement.hidden = !senderNumber.textContent;
       document.getElementById('detailDateClaimed').textContent = row.dataset.dateClaimed;
       document.getElementById('recordedByDetailRow').hidden = !isAdminUser;
       document.getElementById('detailRecordedBy').textContent = isAdminUser
@@ -1264,21 +1262,8 @@
       if (event.target.closest('.edit-transaction')) {
         selectedTransactionRow = row;
         const transaction = allTransactionRows.find(tx => String(tx.id) === row.dataset.transactionId);
-        if (!transaction || transaction.isDeleted) return;
-        if (transaction.editCount >= 1) { showTransactionNotice('This transaction has already been edited and cannot be edited again.', 'error'); return; }
-        const fields = { editSender: transaction.sender, editSenderNumber: transaction.senderNumber, editRef: transaction.ref, editRecipient: transaction.recipient,
-          editClaimantName: transaction.claimant, editNumber: transaction.number,
-          editAmount: transaction.amount, editDate: transaction.txnDate,
-          editTime: transaction.txnTime,
-          editSource: transaction.source, editNotes: transaction.notes };
-        Object.entries(fields).forEach(([id, value]) => { document.getElementById(id).value = value ?? ''; });
-        document.getElementById('editSender').required = transaction.source === 'manual';
-        document.getElementById('editSource').disabled = true;
-        ['editRef', 'editDate'].forEach(id => { document.getElementById(id).readOnly = true; });
-        ['editAmount'].forEach(id => { document.getElementById(id).disabled = !isAdminUser; });
-        document.getElementById('editTransactionHelp').textContent = isAdminUser
-          ? 'You can edit this transaction once. Reference, transaction date and month are locked.'
-          : 'You can edit this transaction once. Reference, transaction date, month, amount and status are locked.';
+        if (!transaction || transaction.isManuallyArchived) return;
+        document.getElementById('editClaimantName').value = transaction.claimant ?? '';
         document.getElementById('editTransactionError').hidden = true;
         document.getElementById('editClaimantDialog').showModal();
       } else if (event.target.closest('.delete-transaction')) {
@@ -1291,18 +1276,19 @@
       event.preventDefault();
       if (!selectedTransactionRow) return;
       if (!event.currentTarget.reportValidity()) return;
-      const value = id => document.getElementById(id).value.trim();
-      const transaction = allTransactionRows.find(tx => String(tx.id) === selectedTransactionRow.dataset.transactionId);
-      if (!transaction) return;
-      const details = { sender: value('editSender'), sender_number: value('editSenderNumber'), ref: transaction.ref, recipient: value('editRecipient'),
-        claimant: value('editClaimantName'), number: value('editNumber'),
-        amount: value('editAmount'), date: value('editDate'), time: value('editTime'),
-        status: transaction.status, source: value('editSource'), notes: value('editNotes') };
+      const nameInput = document.getElementById('editClaimantName');
+      const claimantName = nameInput.value.trim();
       const errorMessage = document.getElementById('editTransactionError');
       errorMessage.hidden = true;
+      if (!claimantName) {
+        errorMessage.textContent = 'Claimant name is required.';
+        errorMessage.hidden = false;
+        nameInput.focus();
+        return;
+      }
       const submit = event.currentTarget.querySelector('[type="submit"]'); submit.disabled = true;
       try {
-        await GcordAPI.updateTransaction(selectedTransactionRow.dataset.transactionId, details);
+        await GcordAPI.updateTransactionClaimant(selectedTransactionRow.dataset.transactionId, claimantName);
         document.getElementById('editClaimantDialog').close();
         await renderTransactions();
         showTransactionNotice('Transaction updated successfully.', 'success');
@@ -1400,20 +1386,19 @@
     <div class="transaction-detail-header">
       <div>
         <h2 id="transactionDetailTitle">Details</h2>
-        <p class="transaction-detail-summary">Ref # 8042137193203</p>
+        <p class="transaction-detail-summary"></p>
       </div>
       <button type="button" class="transaction-detail-close" aria-label="Close details">×</button>
     </div>
     <div class="transaction-detail-list">
-      <div class="transaction-detail-row"><strong>Ref #:</strong><span id="detailRef"></span></div>
       <div class="transaction-detail-row"><strong>GCash Owner:</strong><span id="detailRecipient"></span></div>
       <div class="transaction-detail-row"><strong>Claimed By:</strong><span id="detailClaimant"></span></div>
       <div class="transaction-detail-row"><strong>Number:</strong><span id="detailNumber"></span></div>
       <div class="transaction-detail-row"><strong>Date:</strong><span id="detailDate"></span></div>
       <div class="transaction-detail-row"><strong>Time:</strong><span id="detailTime"></span></div>
       <div class="transaction-detail-row"><strong>Amount:</strong><span id="detailAmount"></span></div>
-      <div class="transaction-detail-row"><strong>Sender:</strong><span id="detailSender"></span></div><div class="transaction-detail-row"><strong>Sender mobile:</strong><span id="detailSenderNumber"></span></div>
-      <div class="transaction-detail-row"><strong>Receipt verification:</strong><span id="detailReceiptVerification"></span></div>
+      <div class="transaction-detail-row" hidden><strong>Sender:</strong><span id="detailSender"></span></div>
+      <div class="transaction-detail-row" hidden><strong>Sender mobile:</strong><span id="detailSenderNumber"></span></div>
       <div class="transaction-detail-row"><strong>Date Claimed:</strong><span id="detailDateClaimed"></span></div>
       <div class="transaction-detail-row" id="recordedByDetailRow" hidden><strong>Recorded by:</strong><span id="detailRecordedBy"></span></div>
       <div class="transaction-detail-row" id="deletedAtDetailRow" hidden><strong>Archived:</strong><span id="detailDeletedAt"></span></div>
@@ -1428,19 +1413,7 @@
 <dialog class="txn-dialog" id="editClaimantDialog" aria-labelledby="editClaimantTitle">
   <form id="editClaimantForm">
     <h2 id="editClaimantTitle">Edit transaction</h2>
-    <p id="editTransactionHelp">Update the transaction details below.</p>
-    <div class="txn-edit-grid">
-      <label>Sender name<input id="editSender" name="sender" maxlength="160"></label><label>Sender mobile number<input id="editSenderNumber" name="sender_number" inputmode="numeric" pattern="09[0-9]{9}" maxlength="11"></label>
-      <label>Reference number<input id="editRef" readonly></label>
-      <label>Recipient / GCash owner<input id="editRecipient" name="recipient" maxlength="160" required></label>
-      <label>Claimant name<input id="editClaimantName" name="claimant" required maxlength="160" autocomplete="name"></label>
-      <label>Recipient phone number<input id="editNumber" name="number" type="tel" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" required></label>
-      <label>Amount (PHP)<input id="editAmount" name="amount" type="number" min="0.01" max="9999999999.99" step="0.01" required></label>
-      <label>Transaction date<input id="editDate" name="date" type="date" required></label>
-      <label>Transaction time<input id="editTime" name="time" type="time" step="1"></label>
-      <label>Source<select id="editSource" name="source" required><option value="scan">Scan</option><option value="manual">Manual</option><option value="upload">Upload</option><option value="seed">Seed</option></select></label>
-      <label class="full-width">Notes<textarea id="editNotes" name="notes" maxlength="500"></textarea></label>
-    </div>
+    <label>Claimant name<input id="editClaimantName" name="claimant" required maxlength="160" autocomplete="name" autofocus></label>
     <div id="editTransactionError" class="txn-edit-error" role="alert" hidden></div>
     <div class="txn-dialog-actions"><button type="button" data-dialog-close="editClaimantDialog">Cancel</button><button class="primary" type="submit">Save</button></div>
   </form>

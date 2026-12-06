@@ -114,7 +114,11 @@ BEGIN
   IF NOT public.app_is_admin() AND v_tx.created_by_user_id IS DISTINCT FROM v_actor THEN
     RAISE EXCEPTION 'You are not authorized to edit this transaction.';
   END IF;
-  IF v_tx.is_deleted THEN RAISE EXCEPTION 'Deleted transactions cannot be edited.'; END IF;
+  IF v_tx.is_deleted AND NOT (
+    v_tx.deleted_by_user_id IS NULL
+    AND v_tx.deleted_by_name IS NOT DISTINCT FROM 'Scheduled maintenance'
+    AND v_tx.deletion_reason IS NOT DISTINCT FROM 'Automatic monthly archive'
+  ) THEN RAISE EXCEPTION 'Deleted transactions cannot be edited.'; END IF;
 
   IF v_tx.claimant_name IS DISTINCT FROM v_name THEN
     UPDATE public.transactions SET claimant_name = v_name, updated_at = now()
@@ -301,7 +305,7 @@ ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS last_edited_at timestam
 ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS last_edited_by bigint REFERENCES public.users(id) ON DELETE SET NULL;
 CREATE OR REPLACE FUNCTION public.app_transaction_revision_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-DECLARE actor bigint:=public.app_current_user_id(); changed boolean;
+DECLARE actor bigint:=public.app_current_user_id(); changed boolean; other_details_changed boolean;
 BEGIN
  IF TG_OP='UPDATE' AND COALESCE(current_setting('gcord.history_backfill',true),'')='on' THEN RETURN NEW; END IF;
  IF TG_OP='INSERT' THEN
@@ -318,8 +322,9 @@ BEGIN
  IF ROW(NEW.ref_no,NEW.txn_date) IS DISTINCT FROM ROW(OLD.ref_no,OLD.txn_date) THEN
   RAISE EXCEPTION 'Reference Number, Transaction Date and Transaction Month cannot be changed after saving.';
  END IF;
- changed:=ROW(NEW.recipient_name,NEW.recipient_number,NEW.claimant_name,NEW.amount,NEW.txn_time,NEW.status,NEW.source,NEW.notes,NEW.sender_name,NEW.sender_number,NEW.claimed_at,NEW.claimed_by_name)
-  IS DISTINCT FROM ROW(OLD.recipient_name,OLD.recipient_number,OLD.claimant_name,OLD.amount,OLD.txn_time,OLD.status,OLD.source,OLD.notes,OLD.sender_name,OLD.sender_number,OLD.claimed_at,OLD.claimed_by_name);
+ other_details_changed:=ROW(NEW.recipient_name,NEW.recipient_number,NEW.amount,NEW.txn_time,NEW.status,NEW.notes,NEW.sender_name,NEW.sender_number,NEW.claimed_at,NEW.claimed_by_name)
+  IS DISTINCT FROM ROW(OLD.recipient_name,OLD.recipient_number,OLD.amount,OLD.txn_time,OLD.status,OLD.notes,OLD.sender_name,OLD.sender_number,OLD.claimed_at,OLD.claimed_by_name);
+ changed:=other_details_changed OR NEW.claimant_name IS DISTINCT FROM OLD.claimant_name;
  IF NEW.created_by_user_id IS DISTINCT FROM OLD.created_by_user_id THEN RAISE EXCEPTION 'Transaction attribution cannot be changed.'; END IF;
  IF changed OR ROW(NEW.is_deleted,NEW.deleted_at,NEW.deleted_by_user_id,NEW.deleted_by_name,NEW.deletion_reason)
     IS DISTINCT FROM ROW(OLD.is_deleted,OLD.deleted_at,OLD.deleted_by_user_id,OLD.deleted_by_name,OLD.deletion_reason) THEN
@@ -332,9 +337,13 @@ BEGIN
  END IF;
  NEW.edit_count:=OLD.edit_count; NEW.last_edited_at:=OLD.last_edited_at; NEW.last_edited_by:=OLD.last_edited_by;
  IF changed THEN
-  IF OLD.is_deleted THEN RAISE EXCEPTION 'Archived transactions cannot be edited.'; END IF;
-  IF OLD.edit_count>=1 THEN RAISE EXCEPTION 'This transaction has already been edited and cannot be edited again.'; END IF;
-  NEW.edit_count:=1; NEW.last_edited_at:=now(); NEW.last_edited_by:=actor;
+  IF OLD.is_deleted AND (
+   other_details_changed OR OLD.deleted_by_user_id IS NOT NULL
+   OR OLD.deleted_by_name IS DISTINCT FROM 'Scheduled maintenance'
+   OR OLD.deletion_reason IS DISTINCT FROM 'Automatic monthly archive'
+  ) THEN RAISE EXCEPTION 'Archived transactions cannot be edited.'; END IF;
+  IF OLD.edit_count>=1 AND other_details_changed THEN RAISE EXCEPTION 'This transaction has already been edited and cannot be edited again.'; END IF;
+  NEW.edit_count:=GREATEST(1,OLD.edit_count); NEW.last_edited_at:=now(); NEW.last_edited_by:=actor;
  END IF;
  RETURN NEW;
 END $$;
@@ -363,7 +372,7 @@ BEGIN
   IF COALESCE(current_setting('gcord.maintenance',true),'')='on' THEN
    code:='TRANSACTION_AUTOMATICALLY_ARCHIVED'; description:='Transaction archived by scheduled maintenance'; actor:=NULL;
   ELSE code:='TRANSACTION_ARCHIVED'; description:='Transaction archived'; END IF;
- ELSIF NEW.edit_count>OLD.edit_count THEN code:='TRANSACTION_UPDATED'; description:='Transaction details updated';
+ ELSIF NEW.edit_count>OLD.edit_count OR NEW.claimant_name IS DISTINCT FROM OLD.claimant_name THEN code:='TRANSACTION_UPDATED'; description:='Transaction details updated';
  ELSE RETURN NEW; END IF;
  INSERT INTO public.system_logs(actor_user_id,actor_name,actor_role,action_code,message,status,transaction_id,meta_json)
  VALUES(actor,COALESCE((SELECT full_name FROM public.users WHERE id=actor),CASE WHEN code='TRANSACTION_AUTOMATICALLY_ARCHIVED' THEN 'Scheduled maintenance' END),(SELECT role FROM public.users WHERE id=actor),code,description,event_status,NEW.id,

@@ -116,7 +116,14 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
       Math.abs((icon.top+icon.bottom)-(text.top+text.bottom))<=2;
   });
   assert.equal(archiveLayout,true,'Archive icon and label fit on one line inside the button');
-  assert.equal(await row.locator('.actions-cell button').count(),1);
+  assert.equal(await row.locator('.actions-cell button').count(),2);
+  const actionsFit = await row.locator('.actions-cell').evaluate(cell => {
+    const edit = cell.querySelector('.edit-transaction').getBoundingClientRect();
+    const archive = cell.querySelector('.delete-transaction').getBoundingClientRect();
+    return edit.top === archive.top && edit.right <= archive.left &&
+      archive.right <= cell.getBoundingClientRect().right;
+  });
+  assert.equal(actionsFit, true, 'Edit and Archive fit side by side in the Actions column');
   assert.equal(await row.getByRole('button',{name:'View transaction details'}).count(),1);
   await page.locator('[data-transaction-id="'+id+'"] .delete-transaction').click();
   await page.locator('#confirmDeleteYes').click();

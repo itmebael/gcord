@@ -59,7 +59,7 @@
   .staff-ui .transaction-row .action-cell::before { content: 'View details'; }
   .staff-ui .transaction-row .actions-cell::before { content: 'Actions'; }
   .staff-ui .transaction-view .actions-cell { display: block; }
-  .staff-ui .transaction-view .transaction-ops { justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+  .staff-ui .transaction-view .transaction-ops { gap: 8px; }
   .staff-ui .transaction-view .transaction-op { width: 44px; height: 44px; }
   .staff-ui .transaction-view .view-details { min-height: 44px; }
   .staff-ui .transaction-view .status-pill { min-width: 0; max-width: 100%; white-space: normal; }
