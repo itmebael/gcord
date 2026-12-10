@@ -35,9 +35,6 @@
       return section;
     }
 
-    var slices = ranked.slice(0, 5);
-    var other = total - slices.reduce(function (sum, entry) { return sum + entry.value; }, 0);
-    if (other) slices.push({ name: options.otherLabel, value: other });
     var colors = ['#083a85', '#0052cc', '#2679e8', '#579cf5', '#91bfff', '#c8d9ef'];
     var chart = document.createElement('div');
     chart.className = 'staff-pie-chart';
@@ -45,12 +42,13 @@
     var legend = document.createElement('ol');
     legend.className = 'staff-pie-legend';
     var start = 0;
-    var stops = slices.map(function (entry, index) {
+    var stops = ranked.map(function (entry, index) {
       var end = start + entry.value / total;
-      var stop = colors[index] + ' ' + start + 'turn ' + end + 'turn';
+      var color = colors[index] || 'hsl(' + Math.round(index * 137.508 % 360) + ', 65%, 45%)';
+      var stop = color + ' ' + start + 'turn ' + end + 'turn';
       start = end;
       var item = document.createElement('li');
-      item.style.setProperty('--slice-color', colors[index]);
+      item.style.setProperty('--slice-color', color);
       var label = document.createElement('span');
       label.textContent = entry.name;
       var count = document.createElement('strong');
@@ -85,17 +83,15 @@
         rankedPie(staffMetrics.map(function (staff) {
           return { name: staff.name, value: Number(staff.stats.total) };
         }), {
-          title: 'Top staff by transactions processed',
+          title: 'Transactions processed by staff',
           emptyMessage: 'No staff transactions to chart.',
-          otherLabel: 'Other staff',
           formatValue: function (value) { return value.toLocaleString(); }
         }),
         rankedPie(report.usage.map(function (user) {
           return { name: user.staffName, value: Math.round(user.cashOut * 100) };
         }), {
-          title: 'Top users by cash-out amount',
+          title: 'Cash-out amount by user',
           emptyMessage: 'No verified cash-outs to chart.',
-          otherLabel: 'Other users',
           formatValue: function (cents) { return GcordAPI.formatAmount(cents / 100); }
         })
       );

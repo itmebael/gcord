@@ -44,11 +44,13 @@ async function logReceiptFailure(headers, mode, reason) {
 function validateReceipt(output) {
   if (!output || !/gcash/i.test(String(output.raw_extraction||''))) throw Object.assign(new Error('Upload a recognizable GCash transaction receipt. Unrelated images and documents are not accepted.'),{status:422});
   const reference=String(output.reference_number||'').replace(/[\s-]/g,'');
-  const amount=String(output.amount||'').replace(/^(?:PHP|₱)\s*/i,'').replace(/,/g,'');
+  const amountText=String(output.amount ?? '').trim().replace(/^(?:PHP|\u20b1)\s*/i,'');
+  const amount=/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(amountText) ? amountText.replace(/,/g,'') : '';
   const date=new Date(output.date);
-  if (!/^\d{13}$/.test(reference) || !String(output.name||'').trim() || !/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount)<=0 || !Number.isFinite(date.getTime())) throw Object.assign(new Error('The receipt is unreadable or missing its reference, name, amount or date. Upload a clearer complete receipt.'),{status:422});
+  if (!/^\d{13}$/.test(reference) || !String(output.name||'').trim() || !/^\d+(?:\.\d{1,2})?$/.test(amount) || !Number.isFinite(Number(amount)) || Number(amount)<=0 || !Number.isFinite(date.getTime())) throw Object.assign(new Error('The receipt is unreadable or missing its reference, name, amount or date. Upload a clearer complete receipt.'),{status:422});
   const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(String(output.date)) ? output.date : date.toISOString().slice(0,10);
   const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && date.toISOString().slice(0,10)!==dateKey) throw Object.assign(new Error('The receipt date is invalid. Upload a clearer complete receipt.'),{status:422});
   if(dateKey>today) throw Object.assign(new Error('A receipt transaction date cannot be in the future.'),{status:422});
   return {...output,reference_number:reference,amount,date:dateKey};
 }

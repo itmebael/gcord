@@ -39,20 +39,27 @@ for (const text of cases) {
 }
 
 const receipt = {
-  name: 'JE\u2022\u2022O D.', number: '+63 979 507 692', amount: '150.00',
+  name: 'JE\u2022\u2022O D.', number: '+63 917 950 7692', amount: '150.00',
   reference_number: '6028 871 884223', date: '2025-05-20', time: '4:01 PM',
   raw_extraction: 'Recipient: Namm\nAmount PHP 999.00', parse_error: false
 };
 for (const payload of [[receipt], receipt, { outputs: [receipt] }, { outputs: receipt }]) {
   const parsed = context.GcordTransactions.parseRoboflowResult(payload);
   assert.strictEqual(parsed.recipient, receipt.name);
-  assert.strictEqual(parsed.number, receipt.number);
+  assert.strictEqual(parsed.number, '09179507692');
   assert.strictEqual(parsed.amount, '150.00');
   assert.strictEqual(parsed.ref, receipt.reference_number);
   assert.strictEqual(parsed.date, '2025-05-20');
   assert.strictEqual(parsed.time, '4:01 PM');
   assert.strictEqual(parsed.reviewRequired, true, 'OCR extraction always requires payment verification');
 }
+const localAmount = context.GcordTransactions.parseGCashText('GCash\nAmount PHP 1250.50\nReference No. 1234567890123');
+assert.strictEqual(localAmount.amount, '1250.50');
+assert.strictEqual(context.GcordTransactions.parseGCashText('Amount PHP 1,25.50').amount, '');
+assert.strictEqual(context.GcordTransactions.parseGCashText('Reference No. 12345678901234').ref, '');
+const maskedPhone = context.GcordTransactions.parseRoboflowResult({...receipt, number:'09** *** 4567'});
+assert.strictEqual(maskedPhone.number, '');
+assert.strictEqual(maskedPhone.maskedNumber, '09** *** 4567');
 const incomplete = context.GcordTransactions.parseRoboflowResult([{ ...receipt, name: '', parse_error: true }]);
 assert.strictEqual(incomplete.recipient, '', 'Never populate the name from raw OCR artifacts');
 assert.strictEqual(incomplete.reviewRequired, true);

@@ -32,7 +32,6 @@
 
   function parseGCashText(rawText) {
     var text = String(rawText || '').replace(/\r/g, '\n');
-    var flat = text.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
     var result = { recipient: '', number: '', amount: '', ref: '', date: '', time: '' };
 
     var lines = text.split(/\n+/);
@@ -51,7 +50,7 @@
         referenceLines[next] = true;
         ref += normalizeRef(lines[next]);
       }
-      if (ref.length >= 10) result.ref = ref;
+      if (ref.length === 13) result.ref = ref;
       return !!result.ref;
     });
     if (!result.ref) {
@@ -59,17 +58,16 @@
         var candidate = line.trim();
         if (!/^\d[\d \t-]*$/.test(candidate)) return false;
         var digits = normalizeRef(candidate);
-        if (digits.length < 13) return false;
+        if (digits.length !== 13) return false;
         result.ref = digits;
         return true;
       });
     }
 
     var amountMatch =
-      text.match(/(?:amount|total|you sent|sent)\s*[:.\-]?\s*(?:php|₱|p)?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?)/i) ||
-      text.match(/(?:₱|php)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?)/i) ||
-      flat.match(/\b([0-9]{1,3}(?:,[0-9]{3})+\.[0-9]{2})\b/);
-    if (amountMatch) result.amount = amountMatch[1].replace(/,/g, '');
+      text.match(/\b(?:amount(?:\s+sent)?|you sent|total(?:\s+amount)?)\b[ \t]*[:.\-]?\s*(?:php|\u20b1|p)?\s*([0-9][0-9,.]*)(?![\d,.])/i) ||
+      text.match(/(?:\u20b1|\bphp)\s*([0-9][0-9,.]*)(?![\d,.])/i);
+    if (amountMatch) result.amount = normalizeReceiptAmount(amountMatch[1]);
 
     var phoneLines = lines.filter(function (_, index) { return !referenceLines[index]; });
     // Prefer a recipient-labelled line when a receipt also contains a sender number.
@@ -193,6 +191,13 @@
       ref: field('reference_number'), date: field('date'), time: field('time'),
       receiptProof: field('receipt_proof'), workflow: true, reviewRequired: true
     };
+    var receiptNumber = normalizeNumber(parsed.number);
+    if (/^09\d{9}$/.test(receiptNumber) && /^[+\d\s()-]+$/.test(parsed.number)) {
+      parsed.number = receiptNumber;
+    } else {
+      if (/[*\u2022xX]/.test(parsed.number) && /\d/.test(parsed.number)) parsed.maskedNumber = parsed.number;
+      parsed.number = '';
+    }
     // Reject app chrome and malformed model output so local OCR can retry the name.
     // Preserve the original spelling and mask characters of valid receipt names.
     if (parsed.recipient && (!/^[A-Za-z\u00c0-\u024f][A-Za-z\u00c0-\u024f\s*\u2022\u2217\u25cf\uff0a\u00b7\u2027\u2219.'\u2018\u2019-]{1,79}$/.test(parsed.recipient) ||

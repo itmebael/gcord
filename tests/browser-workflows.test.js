@@ -59,7 +59,13 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
    else if(name==='system_logs')data=filterRows(logs,url);
    else if(name==='v_admin_account_stats')data={total_admins:1,total_staff:1};
    else if(name==='v_transaction_stats')data={total_transactions:22,verified_count:22,total_cash_out:2200};
-   else if(name==='v_daily_transaction_trends')data=[{txn_date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),total_count:6}];
+   else if(name==='v_daily_transaction_trends'){
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const dateAtOffset=offset=>new Date(Date.parse(today+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
+    const rows=[{txn_date:dateAtOffset(-6),total_count:3},{txn_date:today,total_count:6}];
+    for(let offset=1;offset<=7;offset++) rows.push({txn_date:dateAtOffset(offset),total_count:99});
+    data=filterRows(rows,url).sort((a,b)=>b.txn_date.localeCompare(a.txn_date)).slice(0,Number(url.searchParams.get('limit')||rows.length));
+   }
    else if(name==='user_security_settings')data={login_alerts:true,duplicate_alerts:true,require_reauth:false};
    if(Array.isArray(data)){
     const offset=Number(url.searchParams.get('offset')||0),limit=Number(url.searchParams.get('limit')||500);
@@ -94,10 +100,10 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   transactions = transactions.map(row => row.id===1 ? {...row,is_deleted:true,deleted_by_user_id:1} : {...row,...automaticArchive});
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.getElementById('statTotal').textContent==='22');
-  assert.equal(await page.locator('#statVerified').textContent(),'22');
+  assert.equal(await page.locator('[data-transaction-category=verified]').count(),0);
   assert.equal(await page.locator('#statDeleted').textContent(),'1');
   assert.match(await page.locator('#statCashOut').textContent(),/2,200\.00/);
-  await page.locator('[data-transaction-category=verified]').click();
+  await page.locator('[data-transaction-category=all]').click();
   assert.equal(await page.locator('#transactionCountLabel').textContent(),'22 transactions');
   assert.equal(await page.getByRole('button',{name:'Archive transaction',exact:true}).count(),10);
   await page.locator('[data-transaction-category=deleted]').click();
@@ -142,18 +148,28 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   assert(transactions.find(row=>String(row.id)===id).is_deleted);assert.equal(transactions.length,23);
   const adminCashOut=transactions.find(row=>row.status==='verified' && !row.is_deleted);
   adminCashOut.created_by_user_id=1;
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.getElementById('statTotal').textContent==='22');
+  await page.locator('#transactionSearch').fill('  AdMiN   Us  ');
+  assert.deepEqual(await page.locator('[data-transaction-id]:visible').evaluateAll(rows=>rows.map(row=>row.dataset.userId)),['1']);
+  assert.equal(await page.locator('#transactionCountLabel').textContent(),'1 transaction');
+  assert.equal(await page.locator('#statTotal').textContent(),'1');
+  assert.equal(await page.locator('#statCashOut').textContent(),'\u20b1100.00');
+  await page.locator('#transactionSearch').clear();
+  assert.equal(await page.locator('#statTotal').textContent(),'22');
   await page.goto(base+'/admin-dashboard.html',{waitUntil:'domcontentloaded'});
   assert.equal(await page.locator('.admin-topbar.has-welcome').count(),1);
   await page.locator('#dashboardCharts').waitFor({state:'visible'});
   assert.equal(await page.locator('#dashTotalTx').textContent(),'22');
-  assert.equal(await page.locator('#outcomeVerified').textContent(),'22');
+  assert.equal(await page.locator('#dashCashOut').textContent(),'\u20b12,200.00');
+  assert.equal(await page.locator('#dashVerified, #outcomesTitle').count(),0);
   assert.equal(await page.locator('#outcomeDuplicate').count(),0);
   assert.equal(await page.locator('#dailyTransactionCounts li').count(),7);
-  assert.equal(await page.locator('#dailyTransactionCounts li:last-child strong').textContent(),'6');
-  const staffPie=page.locator('.staff-pie-section').filter({hasText:'Top staff by transactions processed'});
+  assert.deepEqual(await page.locator('#dailyTransactionCounts li strong').allTextContents(),['3','0','0','0','0','0','6']);
+  const staffPie=page.locator('.staff-pie-section').filter({hasText:'Transactions processed by staff'});
   await staffPie.locator('.staff-pie-chart').waitFor({state:'visible'});
   assert.match(await staffPie.locator('.staff-pie-legend li').first().textContent(), /Staff User21 \(100\.0%\)/);
-  const cashOutPie=page.locator('.staff-pie-section').filter({hasText:'Top users by cash-out amount'});
+  const cashOutPie=page.locator('.staff-pie-section').filter({hasText:'Cash-out amount by user'});
   await cashOutPie.locator('.staff-pie-chart').waitFor({state:'visible'});
   const cashOutLegend=await cashOutPie.locator('.staff-pie-legend li').allTextContents();
   assert.equal(cashOutLegend.length,2);
@@ -213,7 +229,7 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
       assert.equal(overflow,false,path+' overflows at '+viewport.width);
       if(path==='/dashboard.html#transactions'){
         const columns=await page.locator('.transaction-stats').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length);
-        assert.equal(columns,viewport.width<=360?1:viewport.width<=1050?2:4);
+        assert.equal(columns,viewport.width<=360?1:viewport.width<=1050?2:3);
       }
     }
     await page.goto(base+'/login.html',{waitUntil:'domcontentloaded'});await page.evaluate(()=>localStorage.removeItem('gcord_session'));await page.reload({waitUntil:'domcontentloaded'});

@@ -112,8 +112,6 @@
     backdrop-filter: blur(18px);
   }
   .scan-card { max-width: 860px; margin: 0 auto; }
-  .admin-scan-user[hidden] { display: none !important; }
-  .admin-scan-user select { width: 100%; min-height: 44px; border: 1px solid rgba(10,37,64,0.14); border-radius: 12px; padding: 0 14px; color: #152b53; background: #fff; font: inherit; }
   .mode-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -423,10 +421,6 @@
       <header class="staff-page-banner"><p class="staff-page-kicker">YOUR WORKSPACE</p><h1>Scan &amp; Record</h1><p>Record a receipt with your camera, an image, or manual entry.</p></header>
       <section class="scan-shell">
         <div class="scan-card">
-          <div class="field admin-scan-user" id="scanUserField" hidden>
-            <label for="scanUserSelect">Record transaction for</label>
-            <select id="scanUserSelect" class="field-input" aria-label="Choose the user this transaction belongs to"></select>
-          </div>
           <div class="mode-tabs" role="tablist" aria-label="Scan mode">
             <button class="mode-tab active" type="button" role="tab" data-mode="camera" aria-selected="true">
               <svg width="19" height="19" fill="currentColor" viewBox="0 0 24 24"><path d="M4 7h4l1.5-2h5L16 7h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>
@@ -440,7 +434,7 @@
 
           <div class="panel-pane active" id="cameraPane" data-pane="camera">
             <div class="receipt-title">Receipt Scanner</div>
-            <label class="auto-capture-option"><input type="checkbox" id="autoCaptureEnabled" checked> Auto capture a readable GCash receipt</label>
+            <input type="checkbox" id="autoCaptureEnabled" checked hidden>
             <p class="auto-capture-note">Green means receipt text was detected. Review the details before saving.</p>
             <div class="scanner-frame" id="scannerFrame">
               <video id="cameraVideo" playsinline muted autoplay></video>
@@ -574,7 +568,7 @@
 <script src="supabase-loader.js"></script>
 <script src="supabase-config.js"></script>
 <script src="supabase-api.js"></script>
-<script src="transactions.js?v=20261004-recipient-8"></script>
+<script src="transactions.js?v=receipt-field-validation"></script>
 <script src="admin-sidebar.js?v=20261012-system-logs-sidebar"></script>
 <script src="sidebar.js"></script>
 <script src="scanner-ocr.js"></script>
@@ -585,29 +579,6 @@
   if (window.location.protocol === 'file:') return;
   var sessionUser = GcordAPI.requireAuth();
   if (!sessionUser) return;
-  var scanUserField = document.getElementById('scanUserField');
-  var scanUserSelect = document.getElementById('scanUserSelect');
-  var scanUserOptionsReady = Promise.resolve();
-  if (GcordAPI.isAdmin(sessionUser)) {
-    scanUserField.hidden = false;
-    scanUserOptionsReady = GcordAPI.listUsers().then(function (users) {
-      scanUserSelect.innerHTML = '';
-      users.forEach(function (user) {
-        var option = document.createElement('option');
-        option.value = String(user.id);
-        var name = user.full_name || [user.first_name, user.middle_name, user.last_name, user.extension_name].filter(Boolean).join(' ') || user.username || ('User #' + user.id);
-        var role = user.role === 'super_admin' ? 'Super Admin' : (user.role === 'admin' ? 'Admin' : 'Staff');
-        option.textContent = name + ' (' + role + ')' + (String(user.id) === String(sessionUser.id) ? ' — Me' : '');
-        option.selected = String(user.id) === String(sessionUser.id);
-        scanUserSelect.appendChild(option);
-      });
-    }).catch(function () {
-      var option = document.createElement('option');
-      option.value = String(sessionUser.id);
-      option.textContent = 'My account';
-      scanUserSelect.appendChild(option);
-    });
-  }
 
   var video = document.getElementById('cameraVideo');
   var preview = document.getElementById('capturePreview');
@@ -885,7 +856,6 @@
       window.location.href = 'login.html';
       return null;
     }
-    await scanUserOptionsReady;
     // A duplicate was already detected by the warning flow; never save the
     // same receipt again through the manual/result form submit button.
     var original = await GcordTransactions.findByRef(data.ref);
@@ -906,7 +876,7 @@
       time: data.time,
       source: source,
       receipt_proof: data.receipt_proof,
-      created_by_user_id: GcordAPI.isAdmin(user) && scanUserSelect.value ? scanUserSelect.value : user.id,
+      created_by_user_id: user.id,
       actor_name: user.full_name || user.username,
       actor_role: user.role || 'staff'
     });
@@ -1026,16 +996,6 @@
       var roboflowResult = await runRoboflow(imageDataUrl);
       if (roboflowResult && roboflowResult.rejected) throw new Error(roboflowResult.error);
       var parsed = GcordTransactions.parseRoboflowResult(roboflowResult);
-      if (roboflowResult && !roboflowResult.fallback) {
-        // Preserve the Workflow's masked name, including bullets and asterisks.
-        var workflowName = String(roboflowResult.name ?? '').trim();
-        if (workflowName) {
-          parsed = parsed || {};
-          parsed.recipient = workflowName;
-        }
-      }
-      console.log('Workflow name:', roboflowResult?.name);
-      console.log('Parsed recipient:', parsed?.recipient);
       var fallbackReviewMessage = roboflowResult && (roboflowResult.reviewMessage || roboflowResult.warning)
         || 'Cloud scanning was unavailable. These details came from local OCR; check them against the receipt before saving.';
       if (roboflowResult && roboflowResult.fallback) {

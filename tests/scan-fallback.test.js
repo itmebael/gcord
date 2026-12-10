@@ -44,12 +44,12 @@ const token='a'.repeat(64),proof='11111111-1111-4111-8111-111111111111';
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   upstream=receipt;
   assert.equal((await send({image,mode:'upload'})).data.receipt_proof,proof);
-  for(const bad of [{...receipt,raw_extraction:'Holiday picture'},{...receipt,reference_number:''},{...receipt,date:''},{...receipt,amount:'-100'},{...receipt,name:''},[]]){upstream=bad;assert.equal((await send({image})).code,422);}
+  for(const bad of [{...receipt,raw_extraction:'Holiday picture'},{...receipt,reference_number:''},{...receipt,date:''},{...receipt,amount:'-100'},{...receipt,amount:'1,25.50'},{...receipt,date:'2025-02-30'},{...receipt,name:''},[]]){upstream=bad;assert.equal((await send({image})).code,422);}
   const before=calls;assert.equal((await send({image},{})).code,401);assert.equal(calls,before,'missing session must not reach OCR');
   assert.equal((await send({imageUrl:'https://example.com/image.png'})).code,400);
   upstream={message:'Missing receipt_image input test-key'};status=400;
   const error=await send({image,mode:'upload'});assert.equal(error.code,400);assert(error.data.error.includes('Missing receipt_image'));assert(!error.data.error.includes('test-key'));
-  assert.deepEqual(failures,[...Array(6).fill({p_mode:'camera',p_reason:'unreadable_receipt'}),{p_mode:'upload',p_reason:'extraction_unavailable'}]);
+  assert.deepEqual(failures,[...Array(8).fill({p_mode:'camera',p_reason:'unreadable_receipt'}),{p_mode:'upload',p_reason:'extraction_unavailable'}]);
   console.log('Receipt backend PASS: structured formats, image/session rejection, missing/invalid fields, server proof and secret redaction');
  }finally{global.fetch=previousFetch;if(previousKey===undefined)delete process.env.ROBOFLOW_API_KEY;else process.env.ROBOFLOW_API_KEY=previousKey;if(previousService===undefined)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=previousService;if(previousSecret===undefined)delete process.env.SUPABASE_SECRET_KEY;else process.env.SUPABASE_SECRET_KEY=previousSecret;}
 })().catch(error=>{console.error(error);process.exitCode=1});

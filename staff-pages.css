@@ -1,5 +1,4 @@
 /* Shared staff workspace presentation. Loaded after each page's legacy styles. */
-.auto-capture-option { display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:#214bc2;margin:0 0 8px; }
 .auto-capture-note { text-align:center;font-size:11px;color:#50648b;margin-bottom:16px; }
 .staff-ui #cameraPane .scanner-frame.capture-ready { border-color:#13bd83;box-shadow:0 0 0 4px #13bd8333,0 16px 36px -12px #152b5360; }
 .capture-ready .scanner-overlay { background:#13bd831a; }
@@ -84,7 +83,9 @@
 .staff-ui :is(.action-button, .review-button, .download-button, .btn, .calendar-button) { border-radius: 12px; min-height: 44px; font-size: 13px; font-weight: 600; }
 .staff-ui :is(.action-button.primary, .review-button, .download-button, .btn.primary, .calendar-button.apply) { background: #2454dc; color: white; border: 1px solid #2454dc; box-shadow: 0 6px 16px #2454dc25; }
 .staff-ui :is(.action-button:not(.primary), .btn.ghost) { background: #eef3ff; border: 1px solid #d1dcf5; color: #214bc2; }
-.staff-ui .summary-grid, .staff-ui .transaction-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.staff-ui .summary-grid, .staff-ui .transaction-stats { display: grid; gap: 16px; }
+.staff-ui .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.staff-ui .transaction-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .staff-ui :is(.summary-card, .transaction-stat) { min-width: 0; padding: 22px; text-align: left; }
 .staff-ui :is(.summary-card strong, .transaction-stat strong) { font-size: clamp(23px, 2.4vw, 32px); color: #193cb2; overflow-wrap: anywhere; }
 .staff-ui :is(.section-title, .list-card h1) { font-size: 18px; font-weight: 750; color: #152b53; }
@@ -131,7 +132,7 @@
 @media(prefers-reduced-motion: reduce) { .staff-ui *, .staff-ui *::before, .staff-ui *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 @media print { .staff-page-topbar, .staff-ui .sidebar { display: none !important; } .staff-ui .main { padding: 0; } .staff-ui .app { display: block; } }
 
-/* Compact phone layout for My Transactions. */
+/* Compact phone layout for the Transaction view. */
 .staff-ui .transaction-header { display:block; }
 @media(max-width:840px) {
   .staff-ui .transaction-view { gap:14px; }

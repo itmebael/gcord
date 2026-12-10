@@ -520,11 +520,6 @@
   .stat-total .stat-note { color: #D7E7FF; }
   .stat-total .stat-bar { background: rgba(255,255,255,.15); height: 5px; }
   .stat-total .stat-bar > span { background: #93C5FD; }
-  .content-grid .stat-verified { background: linear-gradient(145deg, #FFFFFF, #EDF9F3); border-color: #CDEADC; }
-  .stat-verified .stat-icon { color: #15734F; background: #D9F2E5; }
-  .content-grid .stat-verified .stat-value { color: #126443; }
-  .stat-verified .stat-bar > span { background: #289E74; }
-  .stat-verified .stat-bar { background: #D9EDE3; }
   .content-grid .panel { background: #FFFFFF; border: 1px solid #E1EAF3; box-shadow: 0 8px 24px -18px rgba(24,55,91,.22); }
   .panel-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
   .panel-heading .panel-title { margin: 0; }
@@ -545,17 +540,12 @@
   @media (max-width: 520px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .stat-card { padding: 15px; border-radius: 18px; } .panels .panel, .top-users { padding: 15px; } }
   @media (max-width: 360px) { .stats { grid-template-columns: minmax(0, 1fr); } }
 .panels {grid-template-columns:minmax(0,1fr);}
-.panels.dashboard-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
+.panels.dashboard-charts { margin-top: 20px; }
 .dashboard-charts[hidden] { display: none; }
-.outcome-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 16px 0; }
-.outcome-track { grid-column: 1 / -1; height: 18px; border-radius: 9px; background: #e8eef5; overflow: hidden; }
-.outcome-track span { display: block; height: 100%; background: #20976b; }
-@media (max-width: 900px) { .panels.dashboard-charts { grid-template-columns: minmax(0, 1fr); } }
 </style>
   <link rel="stylesheet" href="responsive.css" />
 <link rel="stylesheet" href="dashboard-statistics.css" />
 <style>
-  .admin-overview .dashboard-charts { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 14px; }
   .admin-overview .dashboard-charts .panel {
     align-self: stretch;
     border: 1px solid #dce7f5;
@@ -565,13 +555,7 @@
   }
   .admin-overview .dashboard-charts .panel-title { color: #102b49; font-size: 17px; }
   .admin-overview .panel-caption { background: #edf5ff; color: #225390; }
-  .admin-overview .outcome-row { margin: 22px 0 0; font-size: 14px; }
-  .admin-overview .outcome-track { height: 12px; background: #eef0f6; }
-  .admin-overview .outcome-track span { border-radius: inherit; background: linear-gradient(90deg, #15795c, #32ae81); }
   .admin-overview .daily-counts { gap: 3px; color: #214979; }
-  @media (max-width: 760px) {
-    .admin-overview .dashboard-charts { grid-template-columns: minmax(0, 1fr); }
-  }
   @media (max-width: 460px) {
     .admin-overview .content-grid .stats { gap: 8px; }
     .admin-overview .stat-head { flex-wrap: wrap; gap: 7px; }
@@ -596,7 +580,7 @@
   }
 </style>
 <script src="record-pagination.js" defer></script>
-<script src="operational-settings.js?v=cash-out-pie" defer></script>
+<script src="operational-settings.js?v=individual-pie-slices" defer></script>
 </head>
 <body>
 <div class="app">
@@ -622,13 +606,12 @@
             <small class="stat-note">Recorded transactions</small>
             <div class="stat-bar tx" aria-hidden="true"><span id="dashTxBar" style="width:0%"></span></div>
           </article>
-          <article class="stat-card stat-rate">
+          <article class="stat-card stat-cash">
             <div class="stat-head">
-              <div class="stat-icon" aria-hidden="true">%</div>
-              <span class="stat-label">Verification Rate</span>
+              <div class="stat-icon" aria-hidden="true">&#8369;</div>
+              <span class="stat-label">TOTAL CASH-OUT</span>
             </div>
-            <strong class="stat-value" id="dashRate">0%</strong>
-            <small class="stat-note">Verified / all active transactions</small>
+            <strong class="stat-value" id="dashCashOut">&#8369;0.00</strong>
           </article>
           <article class="stat-card">
             <div class="stat-head">
@@ -662,27 +645,10 @@
             <strong class="stat-value" id="dashTotalStaff">0</strong>
 
           </article>
-
-          <article class="stat-card stat-verified" aria-label="Verified Transactions">
-            <div class="stat-head">
-              <div class="stat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div>
-              <span class="stat-label">Successfully Verified</span>
-            </div>
-            <strong class="stat-value" id="dashVerified">0</strong>
-
-            <div class="stat-bar" aria-hidden="true"><span id="dashVerifiedBar" style="width:0%"></span></div>
-          </article>
         </section>
         <section class="panels dashboard-charts" id="dashboardCharts" aria-label="Transaction charts" hidden>
-          <article class="panel" aria-labelledby="outcomesTitle">
-            <h2 class="panel-title" id="outcomesTitle">Transaction outcomes</h2>
-            <div class="outcome-row">
-              <span>Verified</span><strong id="outcomeVerified"></strong>
-              <div class="outcome-track" aria-hidden="true"><span id="outcomeVerifiedBar"></span></div>
-            </div>
-          </article>
           <article class="panel" aria-labelledby="trendTitle">
-            <div class="panel-heading"><h2 class="panel-title" id="trendTitle">Daily transactions</h2><span class="panel-caption">Last 7 days</span></div>
+            <div class="panel-heading"><h2 class="panel-title" id="trendTitle">Daily transactions</h2><span class="panel-caption">Last 7 days by receipt date (PHT)</span></div>
             <canvas id="dailyTransactionGraph" width="700" height="200" aria-hidden="true"></canvas>
             <ol class="daily-counts" id="dailyTransactionCounts" aria-label="Daily transaction counts by receipt date"></ol>
           </article>
@@ -698,7 +664,7 @@
 
 <script src="supabase.vendor.js"></script>
 <script src="supabase-config.js"></script>
-<script src="supabase-api.js?v=claim-date-compat"></script>
+<script src="supabase-api.js?v=manila-trend-window"></script>
 <script src="admin-sidebar.js?v=20261012-system-logs-sidebar"></script>
 <script src="admin-topbar.js?v=20261012-system-logs-sidebar"></script>
 <script src="sidebar.js"></script>
@@ -714,9 +680,6 @@
   }
 
   function renderCharts(data) {
-    var verified = data.verifiedTransactions;
-    document.getElementById('outcomeVerified').textContent = verified.toLocaleString();
-    document.getElementById('outcomeVerifiedBar').style.width = (data.totalTransactions ? verified / data.totalTransactions * 100 : 0) + '%';
 
     renderDailyTransactionGraph(
       document.getElementById('dailyTransactionGraph'),
@@ -733,13 +696,11 @@
       document.getElementById('dashTotalAdmins').textContent = String(data.totalAdmins);
       document.getElementById('dashTotalStaff').textContent = String(data.totalStaff);
       document.getElementById('dashTotalTx').textContent = Number(data.totalTransactions).toLocaleString();
-      document.getElementById('dashVerified').textContent = Number(data.verifiedTransactions).toLocaleString();
 
-      document.getElementById('dashRate').textContent = (data.totalTransactions ? data.verifiedTransactions / data.totalTransactions * 100 : 0).toFixed(1) + '%';
+      document.getElementById('dashCashOut').textContent = data.cashOutLabel;
       document.querySelectorAll('.stat-value').forEach(function (el) { el.removeAttribute('aria-busy'); });
       var txPct = data.totalTransactions ? 100 : 0;
       document.getElementById('dashTxBar').style.width = txPct + '%';
-      document.getElementById('dashVerifiedBar').style.width = (data.totalTransactions ? Math.round(data.verifiedTransactions / data.totalTransactions * 100) : 0) + '%';
 
     } catch (err) {
       document.querySelectorAll('.stat-value').forEach(function (el) { el.textContent = '\u2014'; el.removeAttribute('aria-busy'); });

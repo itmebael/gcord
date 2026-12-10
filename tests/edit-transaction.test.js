@@ -21,18 +21,23 @@ const vm = require('node:vm');
     amount: 1090.25, txnDate: '2026-10-05', txnTime: '20:30:00', status: 'verified', source: 'scan', notes: 'Original' };
   const row = { dataset: { transactionId: '30' } };
   let reloads = 0;
+  let notice;
   Object.assign(context, {
     document: { getElementById: id => elements[id] },
     transactionTable: { addEventListener(type, handler) { this[type] = handler; } },
-    allTransactionRows: [original], selectedTransactionRow: null,
+    allTransactionRows: [original], selectedTransactionRow: null, isAdminUser: true,
     GcordAPI: { updateTransactionClaimant: context.updateTransactionClaimant },
-    renderTransactions: async () => { reloads++; }, showTransactionNotice() {}
+    renderTransactions: async () => { reloads++; }, showTransactionNotice(message) { notice = message; }
   });
   const start = html.indexOf("    transactionTable.addEventListener('click', (event) => {", html.indexOf('function showTransactionNotice'));
   vm.runInContext(html.slice(start, html.indexOf("    const archiveDialog =", start)), context);
   function click() {
     context.transactionTable.click({ target: { closest: selector => selector.includes('transaction-row') ? row : selector === '.edit-transaction' ? {} : null } });
   }
+  context.isAdminUser = false;
+  click();
+  assert.equal(elements.editClaimantDialog.open, undefined);
+  context.isAdminUser = true;
   click();
   assert.equal(elements.editClaimantName.value, 'Customer');
   assert.equal(elements.editClaimantDialog.open, true);
@@ -61,8 +66,16 @@ const vm = require('node:vm');
   original.isManuallyArchived = false;
   click();
   assert.equal(elements.editClaimantDialog.open, true);
-  elements.editClaimantDialog.close();
+  response = { error: { message: 'Deleted transactions cannot be edited.' } };
+  await elements.editClaimantForm.submit(event);
+  assert.equal(reloads, 2);
+  assert.equal(elements.editClaimantDialog.open, true);
+  assert.match(elements.editTransactionError.textContent, /latest database revision/);
   original.isManuallyArchived = true;
+  await elements.editClaimantForm.submit(event);
+  assert.equal(reloads, 3);
+  assert.match(notice, /has been archived/);
+  assert.equal(elements.editClaimantDialog.open, false);
   click();
   assert.equal(elements.editClaimantDialog.open, false);
   assert.match(html, /<button class="transaction-op edit-transaction"/);

@@ -51,11 +51,11 @@ vm.runInContext(source.slice(source.indexOf('  async function openResult('), sou
   let release;
   Object.assign(context, {
     showToast: noop, setTimeout: noop,
-    scanUserOptionsReady: Promise.resolve(), scanUserSelect: {value:''},
     GcordAPI: {getCurrentUser: () => ({id: 7}),isAdmin:()=>false},
     GcordTransactions: {findByRef:async()=>null,addTransaction: async payload => {
       writes++;
       assert.equal(payload.claimant_name, 'Cash Customer');
+      assert.equal(payload.created_by_user_id, 7);
       await new Promise(resolve => {release = resolve;});
       return {isDuplicate: false};
     }}

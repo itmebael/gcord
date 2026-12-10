@@ -52,7 +52,7 @@ body { background: radial-gradient(ellipse at 0 0, #bed9ff, transparent 65%), li
 .staff-activity-row time { display: block; margin-top: 6px; color: #58738e; font-size: 11px; text-align: right; }
 .staff-empty { padding: 24px 16px; color: #58738e; line-height: 1.6; font-size: 13px; }
 body.notifications-open .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
-.transaction-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.transaction-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 :is(.staff-scan-link, .staff-icon-button, .staff-profile-link):focus-visible { outline: 3px solid #0052cc; outline-offset: 4px; }
 @media (max-width: 1200px) { .overview { grid-template-columns: minmax(0, 1fr); } .staff-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 @media (max-width: 1000px) { .staff-panels { grid-template-columns: minmax(0, 1fr); } }

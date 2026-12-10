@@ -935,6 +935,12 @@
   async function getDashboardSummary() {
     if (!isAdmin()) throw new Error('Admin access required.');
     var sb = requireClient();
+    var today = manilaDateKey();
+    var trendDates = Array.from({ length: 7 }, function (_, index) {
+      var date = new Date(today + 'T00:00:00Z');
+      date.setUTCDate(date.getUTCDate() - 6 + index);
+      return date.toISOString().slice(0, 10);
+    });
     // The summary views aggregate all rows inside Postgres. This avoids a
     // misleading zero dashboard when table RLS hides rows from the browser.
     var results = await Promise.all([
@@ -942,7 +948,7 @@
       sb.rpc('app_current_user_role'),
       sb.from('v_admin_account_stats').select('*').maybeSingle(),
       sb.from('v_transaction_stats').select('*').maybeSingle(),
-      sb.from('v_daily_transaction_trends').select('txn_date,total_count').order('txn_date', { ascending: false }).limit(7)
+      sb.from('v_daily_transaction_trends').select('txn_date,total_count').gte('txn_date', trendDates[0]).lte('txn_date', today)
     ]);
     if (results[0].error) throw results[0].error;
     if (results[1].error) throw results[1].error;
@@ -959,10 +965,7 @@
     var trendRows = results[4].data || [];
     var trendMap = {};
     trendRows.forEach(function (row) { trendMap[row.txn_date] = Number(row.total_count) || 0; });
-    var trend = Array.from({ length: 7 }, function (_, index) {
-      var date = new Date();
-      date.setDate(date.getDate() - 6 + index);
-      var key = manilaDateKey(date);
+    var trend = trendDates.map(function (key) {
       return { txnDate: key, count: trendMap[key] || 0 };
     });
     return {
