@@ -59,7 +59,6 @@
     '.settings-item:hover{background:#F3F7FF}' +
     '.settings-item .s-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;' +
     'background:#E8F1FF;color:#1D5BD6;flex:0 0 auto}' +
-    '.settings-item .s-icon.danger{background:#FDEAEA;color:#DC2626}' +
     '.settings-item .s-text{flex:1;min-width:0}' +
     '.settings-item strong{display:block;font-size:13px;font-weight:700}' +
     '.settings-item small{display:block;font-size:11px;color:#64748B;margin-top:2px}' +
@@ -122,11 +121,6 @@
               '<span class="s-text"><strong>Security</strong><small>Login alerts and access control</small></span>' +
               '<svg class="chev" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>' +
             '</a>' +
-            '<button class="settings-item" type="button" id="adminLogoutBtn">' +
-              '<div class="s-icon danger"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg></div>' +
-              '<span class="s-text"><strong>Log Out</strong><small>Sign out from your account</small></span>' +
-              '<svg class="chev" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>' +
-            '</button>' +
           '</div>' +
         '</div>' +
       '</header>';

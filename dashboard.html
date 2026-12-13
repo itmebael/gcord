@@ -836,11 +836,6 @@
             <small class="stat-note">All your recorded transactions</small>
             <div class="stat-bar staff-meter" aria-hidden="true"><i id="staffTotalBar"></i></div>
           </article>
-          <article class="stat-card stat-rate">
-            <div class="stat-head"><div class="stat-icon" aria-hidden="true">%</div><span class="stat-label">Verification Rate</span></div>
-            <strong class="stat-value" id="overviewRate">0%</strong>
-            <small class="stat-note">Verified / all active transactions</small>
-          </article>
           <article class="stat-card stat-cash">
             <div class="stat-head"><div class="stat-icon cash" aria-hidden="true">&#8369;</div><span class="stat-label">Total Cash-Out</span></div>
             <strong class="stat-value" id="overviewCashOut">&#8369;0.00</strong>
@@ -850,14 +845,6 @@
             <div class="stat-head"><div class="stat-icon cash" aria-hidden="true">&#8369;</div><span class="stat-label">Average Cash-Out</span></div>
             <strong class="stat-value" id="overviewAverage">&#8369;0.00</strong>
             <small class="stat-note">Average per verified transaction</small>
-          </article>
-          <article class="stat-card stat-verified">
-            <div class="stat-head">
-              <div class="stat-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div>
-              <span class="stat-label">Successfully Verified</span>
-            </div>
-            <strong class="stat-value" id="overviewVerified">0</strong>
-            <div class="stat-bar staff-meter" aria-hidden="true"><i id="staffVerifiedBar"></i></div>
           </article>
         </section>
         <section class="staff-daily-trend" id="staffDailyTrend" aria-labelledby="staffDailyTitle" hidden>
@@ -1166,7 +1153,7 @@
       applyTransactionFilters();
     } catch (err) {
       document.getElementById('staffDailyTrend').hidden = true;
-      ['overviewTotal', 'overviewVerified', 'overviewCashOut', 'overviewRate', 'overviewAverage'].forEach(function (id) {
+      ['overviewTotal', 'overviewCashOut', 'overviewAverage'].forEach(function (id) {
         document.getElementById(id).textContent = '\u2014';
       });
       transactionPager.hidden = true;
@@ -1192,10 +1179,8 @@
     const cashOut = verified.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
     const cashOutLabel = GcordTransactions.formatAmount(cashOut);
     const overviewTotal = document.getElementById('overviewTotal');
-    const overviewVerified = document.getElementById('overviewVerified');
     const overviewCashOut = document.getElementById('overviewCashOut');
     if (overviewTotal) overviewTotal.textContent = String(list.length);
-    if (overviewVerified) overviewVerified.textContent = String(verified.length);
     if (overviewCashOut) overviewCashOut.textContent = cashOutLabel;
 
     const total = list.length || 0;
