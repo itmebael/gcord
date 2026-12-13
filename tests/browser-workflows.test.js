@@ -59,13 +59,6 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
    else if(name==='system_logs')data=filterRows(logs,url);
    else if(name==='v_admin_account_stats')data={total_admins:1,total_staff:1};
    else if(name==='v_transaction_stats')data={total_transactions:22,verified_count:22,total_cash_out:2200};
-   else if(name==='v_daily_transaction_trends'){
-    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    const dateAtOffset=offset=>new Date(Date.parse(today+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
-    const rows=[{txn_date:dateAtOffset(-6),total_count:3},{txn_date:today,total_count:6}];
-    for(let offset=1;offset<=7;offset++) rows.push({txn_date:dateAtOffset(offset),total_count:99});
-    data=filterRows(rows,url).sort((a,b)=>b.txn_date.localeCompare(a.txn_date)).slice(0,Number(url.searchParams.get('limit')||rows.length));
-   }
    else if(name==='user_security_settings')data={login_alerts:true,duplicate_alerts:true,require_reauth:false};
    if(Array.isArray(data)){
     const offset=Number(url.searchParams.get('offset')||0),limit=Number(url.searchParams.get('limit')||500);
@@ -146,6 +139,9 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   await page.waitForFunction(()=>document.getElementById('transactionTableTitle').textContent==='Archived Transactions');
   assert.equal(transactions.find(row=>String(row.id)===id).deletion_reason,'Completed transaction');
   assert(transactions.find(row=>String(row.id)===id).is_deleted);assert.equal(transactions.length,23);
+  const recent = transactions.filter(row=>!row.is_deleted && row.status==='verified');
+  recent[0].created_at = new Date().toISOString();
+  recent[1].created_at = new Date(Date.now()-6*86400000).toISOString();
   const adminCashOut=transactions.find(row=>row.status==='verified' && !row.is_deleted);
   adminCashOut.created_by_user_id=1;
   await page.reload({waitUntil:'domcontentloaded'});
@@ -165,7 +161,8 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   assert.equal(await page.locator('#dashVerified, #outcomesTitle').count(),0);
   assert.equal(await page.locator('#outcomeDuplicate').count(),0);
   assert.equal(await page.locator('#dailyTransactionCounts li').count(),7);
-  assert.deepEqual(await page.locator('#dailyTransactionCounts li strong').allTextContents(),['3','0','0','0','0','0','6']);
+  assert.deepEqual(await page.locator('#dailyTransactionCounts li strong').allTextContents(),['1','0','0','0','0','0','1']);
+  recent[0].created_at = recent[1].created_at = '2026-10-03T10:00:00Z';
   const staffPie=page.locator('.staff-pie-section').filter({hasText:'Transactions processed by staff'});
   await staffPie.locator('.staff-pie-chart').waitFor({state:'visible'});
   assert.match(await staffPie.locator('.staff-pie-legend li').first().textContent(), /Staff User21 \(100\.0%\)/);
@@ -201,11 +198,10 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   await page.locator('#toDate').fill('2026-10-02');await page.locator('#toDate').dispatchEvent('change');await page.locator('#applyCustom').click();await page.waitForFunction(()=>document.getElementById('statTotal').textContent==='11');
   assert.equal(await page.locator('#downloadExcel').isDisabled(),false);assert.equal(await page.locator('#reportBody tr:visible').count(),10);
   const reportDates=await page.locator('#reportBody tr').first().locator('td').allTextContents();
-  assert.equal(reportDates.length,11);
+  assert.equal(reportDates.length,10);
   assert.match(reportDates[7],/Oct 2, 2026/);
-  assert.match(reportDates[8],/Oct 3, 2026/);
-  assert.match(reportDates[9],/6:00\s*PM/i);
-  assert.match(reportDates[10],/Oct 3, 2026/);
+  assert.match(reportDates[8],/6:00\s*PM/i);
+  assert.match(reportDates[9],/Oct 3, 2026/);
   assert.equal(await page.locator('#dataFilter option[value=duplicates], #statDuplicate').count(),0);
   const reportsBanner=await page.locator('.page-banner').evaluate(element=>getComputedStyle(element).backgroundImage);
   await page.goto(base+'/admin-management.html',{waitUntil:'domcontentloaded'});
@@ -244,15 +240,14 @@ function filterRows(rows,url){return rows.filter(row=>Array.from(url.searchParam
   await staffPage.goto(base+'/admin-reports.html',{waitUntil:'domcontentloaded'});await staffPage.waitForURL('**/dashboard.html');
   await staffPage.waitForFunction(() => Number(document.querySelector('#overviewTotal').textContent) > 0);
   const staffSummary = staffPage.getByRole('region', {name:'Your transaction summary'});
-  assert.equal(await staffSummary.locator('.stat-card').count(), 5);
+  assert.equal(await staffSummary.locator('.stat-card').count(), 3);
   assert.equal(await staffSummary.getByText('Duplicates Blocked').count(), 0);
   assert.match(await staffSummary.locator('.stat-total').evaluate(card => getComputedStyle(card).backgroundImage), /linear-gradient/);
   const dailyCounts = staffPage.locator('#staffDailyCounts li');
   await staffPage.locator('#staffDailyTrend').waitFor({state:'visible'});
   assert.equal(await dailyCounts.count(), 7);
   await staffPage.evaluate(() => {
-   const today = GcordAPI.manilaDateKey();
-   renderStaffOverview([{status:'verified', amount:51320, txnDate:today}]);
+   renderStaffOverview([{status:'verified', amount:51320, txnDate:'2020-01-01', createdAt:new Date().toISOString()}]);
   });
   assert.equal(await dailyCounts.count(), 7);
   assert.equal(await dailyCounts.last().locator('strong').textContent(), '1');

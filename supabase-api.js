@@ -932,23 +932,40 @@
       .slice(0, limit || 5);
   }
 
-  async function getDashboardSummary() {
-    if (!isAdmin()) throw new Error('Admin access required.');
-    var sb = requireClient();
-    var today = manilaDateKey();
-    var trendDates = Array.from({ length: 7 }, function (_, index) {
+  function recordedWeek(today) {
+    return Array.from({ length: 7 }, function (_, index) {
       var date = new Date(today + 'T00:00:00Z');
       date.setUTCDate(date.getUTCDate() - 6 + index);
       return date.toISOString().slice(0, 10);
     });
-    // The summary views aggregate all rows inside Postgres. This avoids a
-    // misleading zero dashboard when table RLS hides rows from the browser.
+  }
+
+  function dailyRecordedCounts(transactions, dates) {
+    dates = dates || recordedWeek(manilaDateKey());
+    var counts = new Map();
+    transactions.forEach(function (tx) {
+      if (!tx.createdAt || tx.isManuallyArchived || tx.status !== 'verified') return;
+      var date = new Date(tx.createdAt);
+      if (!Number.isFinite(date.getTime())) return;
+      var key = manilaDateKey(date);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
+    return dates.map(function (key) {
+      return { txnDate: key, count: counts.get(key) || 0 };
+    });
+  }
+
+  async function getDashboardSummary() {
+    if (!isAdmin()) throw new Error('Admin access required.');
+    var sb = requireClient();
+    var today = manilaDateKey();
+    var trendDates = recordedWeek(today);
     var results = await Promise.all([
       sb.rpc('app_current_user_id'),
       sb.rpc('app_current_user_role'),
       sb.from('v_admin_account_stats').select('*').maybeSingle(),
       sb.from('v_transaction_stats').select('*').maybeSingle(),
-      sb.from('v_daily_transaction_trends').select('txn_date,total_count').gte('txn_date', trendDates[0]).lte('txn_date', today)
+      listTransactions({ useRecordedDate: true, fromDate: trendDates[0], toDate: today })
     ]);
     if (results[0].error) throw results[0].error;
     if (results[1].error) throw results[1].error;
@@ -959,21 +976,14 @@
     }
     if (results[2].error) throw results[2].error;
     if (results[3].error) throw results[3].error;
-    if (results[4].error) throw results[4].error;
     var accountStats = results[2].data || {};
     var transactionStats = results[3].data || {};
-    var trendRows = results[4].data || [];
-    var trendMap = {};
-    trendRows.forEach(function (row) { trendMap[row.txn_date] = Number(row.total_count) || 0; });
-    var trend = trendDates.map(function (key) {
-      return { txnDate: key, count: trendMap[key] || 0 };
-    });
     return {
       totalAdmins: Number(accountStats.total_admins) || 0,
       totalStaff: Number(accountStats.total_staff) || 0,
       totalTransactions: Number(transactionStats.total_transactions) || 0,
       verifiedTransactions: Number(transactionStats.verified_count) || 0,
-      transactions: trend,
+      transactions: dailyRecordedCounts(results[4], trendDates),
       cashOutLabel: formatAmount(transactionStats.total_cash_out)
     };
   }
@@ -1023,6 +1033,7 @@
     formatTime: formatTime,
     parseDatabaseTimestamp: parseDatabaseTimestamp,
     manilaDateKey: manilaDateKey,
+    dailyRecordedCounts: dailyRecordedCounts,
     formatRefDisplay: formatRefDisplay,
     normalizeRef: normalizeRef,
     normalizeNumber: normalizeNumber,

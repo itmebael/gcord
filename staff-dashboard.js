@@ -5,17 +5,7 @@ function renderStaffOverview(transactions) {
   document.getElementById('overviewAverage').textContent = GcordTransactions.formatAmount(verified.length ? cashOut / verified.length : 0);
   document.getElementById('staffTotalBar').style.width = transactions.length ? '100%' : '0%';
 
-  var counts = new Map();
-  transactions.forEach(function (tx) {
-    counts.set(tx.txnDate, (counts.get(tx.txnDate) || 0) + 1);
-  });
-  var today = new Date(GcordAPI.manilaDateKey() + 'T00:00:00Z');
-  var days = Array.from({ length: 7 }, function (_, index) {
-    var date = new Date(today);
-    date.setUTCDate(date.getUTCDate() - 6 + index);
-    var txnDate = date.toISOString().slice(0, 10);
-    return { txnDate: txnDate, count: counts.get(txnDate) || 0 };
-  });
+  var days = GcordAPI.dailyRecordedCounts(transactions);
   renderDailyTransactionGraph(document.getElementById('staffDailyGraph'), document.getElementById('staffDailyCounts'), days);
   document.getElementById('staffDailyTrend').hidden = false;
 }
