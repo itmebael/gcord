@@ -48,7 +48,11 @@
     });
     document.querySelectorAll('form').forEach(function(form){if(form.querySelector('select[required][hidden]'))form.noValidate=true;});
     var birthday=document.getElementById('suBirthday');if(birthday){var cutoff=new Date(today()+'T00:00:00Z');cutoff.setUTCFullYear(cutoff.getUTCFullYear()-18);birthday.max=cutoff.toISOString().slice(0,10);}
-    [['fromDate','toDate'],['reportFrom','reportTo']].forEach(function(ids){var start=document.getElementById(ids[0]),end=document.getElementById(ids[1]);if(!start||!end)return;function range(){end.min=start.value||'';var message=start.value&&end.value&&end.value<start.value?'Report end date cannot be earlier than the start date.':'';end.setCustomValidity(message);show(end,message);}start.addEventListener('change',range);end.addEventListener('change',range);range();});
+    [['fromDate','toDate'],['reportFrom','reportTo']].forEach(function(ids){var start=document.getElementById(ids[0]),end=document.getElementById(ids[1]);if(!start||!end)return;
+      function limitEnd(){ end.max=today(); }
+      limitEnd();
+      end.addEventListener('focus',limitEnd);
+      function range(){end.min=start.value||'';var message=start.value&&end.value&&end.value<start.value?'Report end date cannot be earlier than the start date.':'';end.setCustomValidity(message);show(end,message);}start.addEventListener('change',range);end.addEventListener('change',range);range();});
     document.querySelectorAll('#manualDate,#editDate,#transactionDateFilter').forEach(function(input) { input.max=today(); });}
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
 })();

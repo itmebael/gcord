@@ -7,7 +7,6 @@ body { background: radial-gradient(ellipse at 12% 0%, #b8ceff80, transparent 50%
 .staff-topbar, .glass-card, .overview .stat-card, .staff-panels .panel { background: #ffffffa8; border: 1px solid #ffffffd9; box-shadow: 0 15px 45px -28px #28498865, inset 0 1px 0 #ffffffb0; backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-radius: 22px; }
 .staff-banner { background: linear-gradient(115deg, #285be9ed, #193cb2e8); color: white; border: 1px solid #ffffff70; box-shadow: 0 18px 40px -20px #204dc080; position: relative; overflow: hidden; }
 .staff-banner .staff-eyebrow, .staff-banner .staff-subtitle { color: #e0eaff; }
-.staff-banner .staff-scan-link { background: #ffffffed; color: #214bc2; box-shadow: 0 5px 18px #10277830; }
 .staff-meter i, .staff-bar-pair i { background: linear-gradient(#6089ff, #2454dc); }
 .staff-chart-surface, .staff-activity-list { background: #ffffff80; border: 1px solid #ffffffb3; }
 .earnings-preview { padding: 24px; }

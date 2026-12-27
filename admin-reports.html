@@ -811,6 +811,14 @@
       return;
     }
 
+    if (state.period === 'custom' && state.toDate > toISODate(todayInManila())) {
+      tableState.hidden = false;
+      tableState.className = 'error';
+      tableState.textContent = 'To date cannot be in the future.';
+      reportTable.hidden = true;
+      return;
+    }
+
     if (state.period === 'custom' && state.fromDate > state.toDate) {
       tableState.hidden = false;
       tableState.className = 'error';

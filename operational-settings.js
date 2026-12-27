@@ -1,23 +1,12 @@
 (function () {
   function textCell(row,value) {var td=document.createElement('td');td.textContent=value==null?'':String(value);row.appendChild(td);}
-  async function rpc(name,args) {var result=await GcordAPI.client().rpc(name,args||{});if(result.error)throw result.error;return result.data;}
   function panel(title) {
     var section=document.createElement('section');section.className='panel operational-panel';
     var heading=document.createElement('h2');heading.textContent=title;section.appendChild(heading);
     return section;
   }
-  async function settings() {
+  function settings() {
     ['loginAlerts','duplicateAlerts'].forEach(function(id){var input=document.getElementById(id);if(input)input.closest('.toggle-row').hidden=true;});
-    var host=document.querySelector('main');if(!host)return;
-    var section=panel('Archiving and log retention');host.appendChild(section);
-    section.innerHTML+='<form id="operationalPolicyForm"><label class="policy-checkbox"><input name="monthly" type="checkbox"> Automatically archive previous months’ transactions</label><label>Log cleanup schedule<select name="schedule"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label><label>Keep operational logs for (months)<input name="months" type="number" min="1" max="120" value="12" required></label><label>Eligible old operational logs<select name="action"><option value="archive">Archive</option><option value="delete">Delete</option></select></label><p>Transaction records and protected accountability logs are retained. Scheduled cleanup runs daily and follows this policy.</p><div class="txn-dialog-actions"><button type="submit" class="btn btn-primary">Save</button><button type="button" data-policy-cancel>Cancel</button></div><p role="status" aria-live="polite" data-policy-status></p></form><button type="button" class="btn" data-maintenance>Run scheduled policy now</button>';
-    var form=section.querySelector('form'),status=section.querySelector('[data-policy-status]');var saved;
-    function fill(policy) {form.elements.monthly.checked=policy.monthly_archive;form.elements.schedule.value=policy.retention_schedule;form.elements.months.value=policy.retention_months;form.elements.action.value=policy.retention_action;}
-    section.querySelector('[data-policy-cancel]').onclick=function(){if(saved)fill(saved);status.textContent='';};
-    try {saved=await rpc('app_get_operational_policy');fill(saved);}catch(error){status.textContent='Could not load policy: '+error.message;form.querySelector('[type=submit]').disabled=true;return;}
-    form.onsubmit=async function(event){event.preventDefault();var button=form.querySelector('[type=submit]');if(button.disabled||!form.reportValidity())return;button.disabled=true;
-      try{await rpc('app_set_operational_policy',{p_monthly_archive:form.elements.monthly.checked,p_schedule:form.elements.schedule.value,p_months:Number(form.elements.months.value),p_action:form.elements.action.value});saved=await rpc('app_get_operational_policy');status.textContent='Policy saved.';}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
-    section.querySelector('[data-maintenance]').onclick=async function(){if(!confirm('Apply the configured archive and operational log retention policy now?'))return;this.disabled=true;try{var result=await rpc('app_run_maintenance');status.textContent=result.archived_transactions+' transactions archived; '+result.cleaned_logs+' operational logs cleaned.';}catch(error){status.textContent=error.message;}finally{this.disabled=false;}};
   }
   function rankedPie(entries, options) {
     var section = document.createElement('section');

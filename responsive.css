@@ -75,7 +75,6 @@
   .staff-ui .transaction-view .transaction-stat { padding: 12px; }
   .staff-ui .transaction-view .transaction-row:not(.head) { padding: 12px; gap: 12px; }
   .staff-ui .staff-banner { flex-direction: column; align-items: stretch; }
-  .staff-ui .staff-scan-link { min-height: 44px; text-align: center; }
   .staff-ui .staff-legend { flex-wrap: wrap; gap: 8px 14px; }
   .staff-ui .staff-bar-pair i { width: min(13px, 30%); }
 }

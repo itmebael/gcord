@@ -91,6 +91,8 @@
   var anchor = document.getElementById('earningsAnchor');
   var from = document.getElementById('earningsFrom');
   var to = document.getElementById('earningsTo');
+  to.max = GcordAPI.manilaDateKey();
+  to.addEventListener('focus', function () { to.max = GcordAPI.manilaDateKey(); });
   // ISO date in Philippine time, independent of the browser's timezone.
   var parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   function part(type) { return parts.find(function (item) { return item.type === type; }).value; }

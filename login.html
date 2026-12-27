@@ -1351,8 +1351,16 @@
     </div>
     <div class="field password-field">
       <label for="suPassword">Password <span class="required-mark" aria-label="required">*</span></label>
-      <input type="password" id="suPassword" name="password" autocomplete="new-password" required placeholder="Create a strong password">
+      <input type="password" id="suPassword" aria-describedby="suPasswordRules" name="password" autocomplete="new-password" required placeholder="Create a strong password">
       <button class="password-toggle" type="button" data-password-toggle="suPassword" aria-label="Show password" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+    </div>
+    <div class="field password-field">
+      <label for="suConfirmPassword">Confirm Password <span class="required-mark" aria-label="required">*</span></label>
+      <input type="password" id="suConfirmPassword" name="password_confirmation" autocomplete="new-password" required placeholder="Re-enter your password">
+      <button class="password-toggle" type="button" data-password-toggle="suConfirmPassword" aria-label="Show password" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+      <p id="suPasswordMismatch" class="password-error" role="alert" aria-live="polite"></p>
+    </div>
+    <div class="password-feedback">
       <div class="password-meter" role="progressbar" aria-label="Password strength" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="suPasswordMeter" class="password-meter-fill"></span></div>
       <div id="suPasswordStrength" class="password-strength" aria-live="polite"></div>
       <ul id="suPasswordRules" class="password-rules" aria-label="Password requirements">
@@ -1363,12 +1371,6 @@
         <li data-rule="number">One number (0–9)</li>
         <li data-rule="special">One special character</li>
       </ul>
-    </div>
-    <div class="field password-field">
-      <label for="suConfirmPassword">Confirm Password <span class="required-mark" aria-label="required">*</span></label>
-      <input type="password" id="suConfirmPassword" name="password_confirmation" autocomplete="new-password" required placeholder="Re-enter your password">
-      <button class="password-toggle" type="button" data-password-toggle="suConfirmPassword" aria-label="Show password" aria-pressed="false"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
-      <p id="suPasswordMismatch" class="password-error" role="alert" aria-live="polite"></p>
     </div>
     <div class="modal-actions">
       <button class="btn ghost" type="button" id="cancelSignup">Cancel</button>
