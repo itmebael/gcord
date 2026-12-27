@@ -459,10 +459,8 @@
   .log-search { flex: 1 1 230px; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px; }
   .log-search svg { flex-shrink: 0; color: #536e93; }
   .log-search input { width: 100%; min-width: 0; min-height: 42px; border: 0; background: transparent; color: #102b49; font: inherit; }
-  .log-search, .log-archive-filter { border: 1px solid #d1def0; border-radius: 10px; background: #f9fbff; }
-  .log-archive-filter { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; color: #294365; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .log-archive-filter input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; accent-color: #0052cc; }
-  .log-search:focus-within, .log-archive-filter:focus-within { outline: 2px solid #0052cc; outline-offset: 2px; }
+  .log-search { border: 1px solid #d1def0; border-radius: 10px; background: #f9fbff; }
+  .log-search:focus-within { outline: 2px solid #0052cc; outline-offset: 2px; }
   .log-search input:focus { outline: 0; }
   .calendar-btn { min-height: 44px; background: #0052cc; }
   .calendar-btn:hover { background: #084493; }
@@ -511,7 +509,6 @@
           </button>
         </div>
 
-        <label class="log-archive-filter"><input id="logIncludeArchived" type="checkbox"> Include archived operational logs</label>
 
         <div class="calendar-popover" id="calendarPopover" role="dialog" aria-label="Filter logs by date">
           <div class="cal-header">
@@ -673,11 +670,9 @@
   var logPage = 1, logFilterKey;
   var logPager = document.getElementById('logsPager');
   var actionFilter = document.getElementById('logSearch');
-  var archiveFilter = document.getElementById('logIncludeArchived');
   document.getElementById('logsPrevious').onclick = function() { logPage--; renderLogs(); };
   document.getElementById('logsNext').onclick = function() { logPage++; renderLogs(); };
   actionFilter.addEventListener('input', function() { logPage = 1; renderLogs(); });
-  archiveFilter.addEventListener('change', function() { logPage = 1; loadLogs(); });
   function renderLogs() {
     if (logFilterKey !== selectedDate) logPage = 1;
     logFilterKey = selectedDate;
@@ -744,7 +739,7 @@
     logPager.hidden = true;
     logList.innerHTML = '<div class="empty-state">Loading system logs…</div>';
     try {
-      var rows = await GcordAPI.listSystemLogs({includeArchived: archiveFilter.checked});
+      var rows = await GcordAPI.listSystemLogs({includeArchived: false});
       LOGS = rows.map(mapLog);
       rebuildDateIndex();
       if (LOGS.length) {

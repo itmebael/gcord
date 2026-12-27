@@ -473,8 +473,8 @@
               </div>
               <div class="form-grid">
                 <div class="field">
-                  <label for="manualName">Sender</label>
-                  <input id="manualName" name="recipient" type="text" autocapitalize="characters" placeholder="e.g. MARIA SANTOS or J*** S**" required />
+                  <label for="manualName">Sender name</label>
+                  <input id="manualName" name="recipient" type="text" maxlength="160" autocapitalize="characters" placeholder="e.g. MARIA SANTOS or J*** S**" required />
                 </div>
                 <div class="form-grid two">
                   <div class="field">
@@ -524,6 +524,10 @@
         <label for="resultClaimer">Claimed by (customer name)</label>
         <input id="resultClaimer" name="claimant" type="text" maxlength="160" placeholder="Enter the name of the person receiving the cash" required aria-describedby="resultClaimerHint" />
         <small id="resultClaimerHint" class="earnings-note">Enter the name of the customer receiving the cash. This is entered manually; the receipt provides the GCash recipient name below.</small>
+      </div>
+      <div class="field">
+        <label for="resultSender">Sender name</label>
+        <input id="resultSender" name="sender" type="text" maxlength="160" autocapitalize="characters" placeholder="e.g. MARIA SANTOS or J*** S**" required />
       </div>
       <div class="field">
         <label for="resultName">Recipient (GCash account owner)</label>
@@ -681,6 +685,7 @@
     document.getElementById('resultReviewWarning').hidden = false;
     document.getElementById('resultReviewWarning').textContent = 'Payment verification required. Image recognition cannot prove authenticity. Verify the reference, amount and payment in the authorized GCash transaction history before saving.';
     document.getElementById('resultClaimer').value = '';
+    document.getElementById('resultSender').value = '';
     document.getElementById('resultName').value = data.recipient || '';
     document.getElementById('resultNumber').value = data.number || '';
     document.getElementById('resultName').placeholder = data.recipient ? '' : 'Name not read — enter it from the receipt';
@@ -777,6 +782,7 @@
   function readPayloadFromForm(form) {
     var fd = new FormData(form);
     return {
+      sender: String(fd.get(form.id === 'manualForm' ? 'recipient' : 'sender') || '').trim(),
       recipient: String(fd.get('recipient') || '').trim(),
       claimant: String(fd.get('claimant') || '').trim(),
       number: String(fd.get('number') || '').trim(),
@@ -791,7 +797,7 @@
   function validatePayload(data, form) {
     var firstInvalid = null;
     var firstMessage = '';
-    var labels = { recipient: form.id === 'manualForm' ? 'Sender Name' : 'Recipient Name', claimant: 'Claimed by (customer name)',
+    var labels = { sender: 'Sender name', recipient: form.id === 'manualForm' ? 'Sender Name' : 'Recipient Name', claimant: 'Claimed by (customer name)',
       number: 'GCash / Phone Number', amount: 'Amount', ref: 'Reference Number', date: 'Date', time: 'Time' };
     form.querySelectorAll('.field').forEach(function (field) {
       var input = field.querySelector('input');
@@ -809,7 +815,7 @@
       var message = !value && !optionalReceiptTime ? 'Enter ' + (labels[input.name] || 'this field') + '.' : '';
       if (value && input.name === 'claimant' && !/^[\p{L}\p{M} ]+$/u.test(value)) message = 'Claimant name must contain letters and spaces only.';
       if (value && input.name === 'recipient' && (!/^[\p{L}\p{M} .’'\-\u2010\u2011*•·]+$/u.test(value) || !/\p{L}/u.test(value))) message = 'Owner name must contain letters and valid name characters only. Numbers are not allowed.';
-      if (value && input.name === 'recipient' && form.id === 'manualForm' && (!/^[\p{L}\p{M} *]+$/u.test(value) || !/\p{L}/u.test(value))) message = 'Sender name must contain letters, spaces and asterisks (*) only.';
+      if (value && (input.name === 'sender' || input.id === 'manualName') && (!/^[\p{L}\p{M} *]+$/u.test(value) || !/\p{L}/u.test(value))) message = 'Sender name must contain letters, spaces and asterisks (*) only.';
       if (value && input.name === 'ref' && GcordTransactions.normalizeRef(value).length < 13) message = 'Reference Number must contain at least 13 digits. Check it against the receipt.';
       if (value && input.name === 'ref' && form.id === 'manualForm' && !/^[0-9]+$/.test(value)) message = 'Reference Number must contain digits only (0–9).';
       if (value && input.name === 'ref' && form.id === 'manualForm' && /^[0-9]+$/.test(value) && value.length !== 13) message = 'Reference Number must contain exactly 13 digits.';
@@ -867,6 +873,7 @@
       return { isDuplicate: true, alreadyBlocked: true };
     }
     var result = await GcordTransactions.addTransaction({
+      sender: data.sender,
       recipient: data.recipient,
       claimant_name: data.claimant,
       number: data.number,
@@ -1160,7 +1167,7 @@
     if (start !== null && end !== null) input.setSelectionRange(start, end);
   }
 
-  ['manualClaimer', 'manualName'].forEach(function (id) {
+  ['manualClaimer', 'manualName', 'resultSender'].forEach(function (id) {
     var input = document.getElementById(id);
     input.addEventListener('input', function (event) {
       if (!event.isComposing) formatManualName(input);
