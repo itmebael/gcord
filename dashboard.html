@@ -1141,7 +1141,7 @@
         const canManage = isAdminUser || String(tx.createdBy) === String(currentUser.id);
         if (canManage && !tx.isManuallyArchived) {
           actionsCell.innerHTML = '<div class="transaction-ops">' +
-            (isAdminUser ? '<button class="transaction-op edit-transaction" type="button" aria-label="Edit claimant name" title="Edit claimant name"><svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m16 4 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/></svg></button>' : '') +
+            (isAdminUser ? '<button class="transaction-op edit-transaction" type="button" aria-label="Edit transaction" title="Edit transaction"><svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m16 4 4 4M4 20l4.5-1 12-12a2.8 2.8 0 0 0-4-4l-12 12L4 20Z"/></svg></button>' : '') +
             '<button class="transaction-op delete delete-transaction" type="button" aria-label="Archive transaction" title="Archive transaction"><svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/></svg>Archive</button></div>';
         } else {
           actionsCell.textContent = tx.isManuallyArchived ? 'Archived' : '—';
@@ -1267,6 +1267,10 @@
         const transaction = allTransactionRows.find(tx => String(tx.id) === row.dataset.transactionId);
         if (!transaction || transaction.isManuallyArchived) return;
         document.getElementById('editClaimantName').value = transaction.claimant ?? '';
+        document.getElementById('editRecipientName').value = transaction.recipient ?? '';
+        const senderInput = document.getElementById('editSenderName');
+        senderInput.value = transaction.sender ?? '';
+        senderInput.required = transaction.source === 'manual';
         document.getElementById('editTransactionError').hidden = true;
         document.getElementById('editClaimantDialog').showModal();
       } else if (event.target.closest('.delete-transaction')) {
@@ -1283,6 +1287,16 @@
       const claimantName = nameInput.value.trim();
       const errorMessage = document.getElementById('editTransactionError');
       errorMessage.hidden = true;
+      const recipientInput = document.getElementById('editRecipientName');
+      const senderInput = document.getElementById('editSenderName');
+      const recipient = recipientInput.value.trim();
+      const sender = senderInput.value.trim();
+      if (!recipient || (senderInput.required && !sender)) {
+        errorMessage.textContent = !recipient ? 'Recipient name is required.' : 'Sender name is required.';
+        errorMessage.hidden = false;
+        (recipient ? senderInput : recipientInput).focus();
+        return;
+      }
       if (!claimantName) {
         errorMessage.textContent = 'Claimant name is required.';
         errorMessage.hidden = false;
@@ -1294,7 +1308,18 @@
       submit.disabled = true;
       const transactionId = selectedTransactionRow.dataset.transactionId;
       try {
-        await GcordAPI.updateTransactionClaimant(transactionId, claimantName);
+        const tx = allTransactionRows.find(item => String(item.id) === transactionId);
+        if (!tx) throw new Error('Transaction no longer available. Refresh the page.');
+        if (recipient === tx.recipient && sender === (tx.sender || '')) {
+          await GcordAPI.updateTransactionClaimant(transactionId, claimantName);
+        } else {
+          await GcordAPI.updateTransaction(transactionId, {
+            recipient, sender, claimant: claimantName,
+            number: tx.number, sender_number: tx.senderNumber || '',
+            ref: tx.ref, date: tx.txnDate, time: tx.txnTime,
+            amount: tx.amount, status: tx.status, notes: tx.notes
+          });
+        }
         document.getElementById('editClaimantDialog').close();
         await renderTransactions();
         showTransactionNotice('Transaction updated successfully.', 'success');
@@ -1434,6 +1459,8 @@
   <form id="editClaimantForm">
     <h2 id="editClaimantTitle">Edit transaction</h2>
     <label>Claimant name<input id="editClaimantName" name="claimant" required maxlength="160" autocomplete="name" autofocus></label>
+    <label>Recipient name<input id="editRecipientName" name="recipient" required maxlength="160" autocomplete="off"></label>
+    <label>Sender name<input id="editSenderName" name="sender" maxlength="160" autocomplete="off"></label>
     <div id="editTransactionError" class="txn-edit-error" role="alert" hidden></div>
     <div class="txn-dialog-actions"><button type="button" data-dialog-close="editClaimantDialog">Cancel</button><button class="primary" type="submit">Save</button></div>
   </form>
